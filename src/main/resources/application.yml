@@ -1,5 +1,5 @@
 server:
-  port: 13131
+  port: 18131
 
 spring:
   jackson:
@@ -20,7 +20,3 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
     show-sql: false
-  thymeleaf:
-    cache: false
-    prefix: classpath:/templates/
-    suffix: .html

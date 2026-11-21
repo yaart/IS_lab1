@@ -9,9 +9,9 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api': 'http://localhost:13131',
+      '/api': 'http://localhost:18131',
       '/ws': {
-        target: 'ws://localhost:13131',
+        target: 'ws://localhost:18131',
         ws: true,
       },
     },

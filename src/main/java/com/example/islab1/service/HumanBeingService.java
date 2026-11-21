@@ -124,11 +124,7 @@ public class HumanBeingService {
         publisher.publish(id, ChangeType.DELETED);
     }
 
-    public boolean canDelete(Integer id) {
-        return repository.findById(id).isPresent();
-    }
-
- public List<HumanBeing> findByImpactSpeed(float impactSpeed) {
+    public List<HumanBeing> findByImpactSpeed(float impactSpeed) {
         return repository.findByImpactSpeed(impactSpeed);
     }
 
