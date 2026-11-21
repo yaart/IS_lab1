@@ -51,8 +51,20 @@ export default function HumansTable() {
 
   useEffect(() => {
     load();
-    return onChange(() => silentLoad());
-  }, [load, silentLoad]);
+    return onChange((event) => {
+      silentLoad();
+      if (event && event.changeType === 'DELETED') {
+        if (dialogOpen && editId === event.id) {
+          setDialogOpen(false);
+          setSnack({ severity: 'warning', text: `Объект #${event.id} был удалён другим пользователем` });
+        }
+        if (detail && detail.id === event.id) {
+          setDetail(null);
+          setSnack({ severity: 'warning', text: `Объект #${event.id} был удалён другим пользователем` });
+        }
+      }
+    });
+  }, [load, silentLoad, dialogOpen, editId, detail]);
 
   const requestDelete = (id) => { setDeleteTarget(id); setConfirmOpen(true); };
   const confirmDelete = async () => {

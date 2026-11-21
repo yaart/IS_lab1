@@ -9,8 +9,13 @@ export function connect(onConnected) {
     webSocketFactory: () => new SockJS(`/ws`),
     reconnectDelay: 5000,
     onConnect: () => {
-      client.subscribe('/topic/entities', () => {
-        listeners.forEach(fn => fn());
+      client.subscribe('/topic/entities', (msg) => {
+        try {
+          const event = JSON.parse(msg.body);
+          listeners.forEach(fn => fn(event));
+        } catch (e) {
+          listeners.forEach(fn => fn());
+        }
       });
       if (onConnected) onConnected(true);
     },
