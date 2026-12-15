@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+
 @Component
 @RequiredArgsConstructor
 public class EntityChangePublisher {
@@ -11,6 +13,14 @@ public class EntityChangePublisher {
     private final ApplicationEventPublisher publisher;
 
     public void publish(Integer id, ChangeType changeType) {
-        publisher.publishEvent(new EntityChangedEvent(id, changeType));
+        publish(id, changeType, false);
+    }
+
+    public void publish(Integer id, ChangeType changeType, boolean specialOperation) {
+        publisher.publishEvent(new EntityChangedEvent(id, changeType, specialOperation));
+    }
+
+    public void publishSpecialOperation(String action, List<Integer> ids) {
+        publisher.publishEvent(new SpecialOperationEvent(action, List.copyOf(ids)));
     }
 }

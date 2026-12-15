@@ -45,6 +45,18 @@ public class GlobalExceptionHandler {
                 .body(new ApiErrorResponse(400, "Некорректный формат JSON: " + ex.getLocalizedMessage()));
     }
 
+    @ExceptionHandler(jakarta.validation.ConstraintViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleConstraintViolation(jakarta.validation.ConstraintViolationException ex) {
+        return ResponseEntity.badRequest()
+                .body(new ApiErrorResponse(400, "Ошибка валидации: " + ex.getMessage()));
+    }
+
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ResponseEntity<ApiErrorResponse> handleDataIntegrity(org.springframework.dao.DataIntegrityViolationException ex) {
+        return ResponseEntity.badRequest()
+                .body(new ApiErrorResponse(400, "Недопустимое значение поля: нарушено ограничение данных"));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleGeneral(Exception ex) {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

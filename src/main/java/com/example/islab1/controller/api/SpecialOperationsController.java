@@ -1,11 +1,14 @@
 package com.example.islab1.controller.api;
 
+import com.example.islab1.entity.HumanBeing;
 import com.example.islab1.entity.WeaponType;
 import com.example.islab1.service.HumanBeingService;
+import com.example.islab1.websocket.EditingController;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -15,6 +18,7 @@ import java.util.Map;
 public class SpecialOperationsController {
 
     private final HumanBeingService service;
+    private final EditingController editingController;
 
     @GetMapping("/count-by-impact-speed-equal")
     public ResponseEntity<Map<String, Object>> countByImpactSpeedEqual(@RequestParam float value) {
@@ -45,14 +49,12 @@ public class SpecialOperationsController {
 
     @GetMapping("/preview-delete-toothpick")
     public ResponseEntity<List<Map<String, Object>>> previewDeleteToothpick() {
-        var list = service.getRealHeroesWithoutToothpickList();
-        return ResponseEntity.ok(list.stream().map(h -> Map.of("id", (Object)h.getId(), "name", (Object)h.getName())).toList());
+        return ResponseEntity.ok(toPreview(service.getRealHeroesWithoutToothpickList()));
     }
 
     @GetMapping("/preview-transfer-lada")
     public ResponseEntity<List<Map<String, Object>>> previewTransferLada() {
-        var list = service.getHeroesWithoutCarList();
-        return ResponseEntity.ok(list.stream().map(h -> Map.of("id", (Object)h.getId(), "name", (Object)h.getName())).toList());
+        return ResponseEntity.ok(toPreview(service.getHeroesWithoutCarList()));
     }
 
     @DeleteMapping("/delete-heroes-without-toothpick")
@@ -71,5 +73,15 @@ public class SpecialOperationsController {
                 "transferredCount", list.size(),
                 "items", list.stream().map(h -> "#" + h.getId() + " (" + h.getName() + ")").toList()
         ));
+    }
+
+    private List<Map<String, Object>> toPreview(List<HumanBeing> list) {
+        return list.stream().map(h -> {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", h.getId());
+            row.put("name", h.getName());
+            row.put("editors", editingController.state(h.getId()).getEditors());
+            return row;
+        }).toList();
     }
 }

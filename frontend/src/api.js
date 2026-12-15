@@ -16,6 +16,11 @@ export async function fetchHuman(id) {
   return r.json();
 }
 
+export async function fetchEditingStatus(id) {
+  const r = await fetch(`/api/editing/${id}`);
+  return r.json();
+}
+
 export async function createHuman(data) {
   const r = await fetch(BASE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
   if (!r.ok) throw await r.json();

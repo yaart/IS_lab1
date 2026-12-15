@@ -1,5 +1,5 @@
 import ConfirmDialog from './ConfirmDialog';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
   Card, CardContent, CardHeader, Typography, TextField, MenuItem,
   Button, Grid, Alert, Box
@@ -9,6 +9,8 @@ import {
   countByWeaponTypeLess, deleteHeroesWithoutToothpick, transferToLada,
   previewDeleteToothpick, previewTransferLada
 } from '../api';
+import { sanitizeDecimal, parseDecimal } from '../decimal';
+import { onEditingChange, getClientId } from '../websocket';
 
 export default function SpecialOps({ onRefresh }) {
   const [op1val, setOp1val] = useState('');
@@ -19,6 +21,10 @@ export default function SpecialOps({ onRefresh }) {
   const [res3, setRes3] = useState(null);
   const [res4, setRes4] = useState(null);
   const [res5, setRes5] = useState(null);
+  const [opError, setOpError] = useState(null);
+
+  const [pending, setPending] = useState(null);
+  const [editingById, setEditingById] = useState({});
 
   const result = (r, prefix) => {
     if (!r) return null;
@@ -27,35 +33,86 @@ export default function SpecialOps({ onRefresh }) {
     return `${prefix}: ${count}${items}`;
   };
 
-  const [confirm, setConfirm] = useState({ open: false, title: '', text: '', action: null });
+  useEffect(() => {
+    if (!pending) return;
+    const ids = new Set(pending.items.map(it => it.id));
+    return onEditingChange((event) => {
+      if (event && ids.has(event.id) && Array.isArray(event.editors)) {
+        setEditingById(prev => ({ ...prev, [event.id]: event.editors }));
+      }
+    });
+  }, [pending]);
+
+  const openPending = (action, title, list) => {
+    const items = (Array.isArray(list) ? list : []).map(h => ({
+      id: h.id,
+      name: h.name,
+      editors: Array.isArray(h.editors) ? h.editors : [],
+    }));
+    const map = {};
+    items.forEach(it => { map[it.id] = it.editors; });
+    setEditingById(map);
+    setPending({ action, title, items });
+  };
+
+  const isOthersEditing = (id) => {
+    const editors = editingById[id] || [];
+    return editors.some(c => c !== getClientId());
+  };
+
+  const conflictItems = pending ? pending.items.filter(it => isOthersEditing(it.id)) : [];
+  const conflictWarning = conflictItems.length > 0
+    ? `Внимание! Сейчас другими пользователями редактируются: ${conflictItems
+        .map(it => `#${it.id} (${it.name})`).join(', ')}. `
+      + 'После выполнения операции их несохранённые изменения будут потеряны — они получат уведомление.'
+    : '';
+
+  const itemsText = (items) => items.length > 0
+    ? items.map(h => `#${h.id} (${h.name})`).join(', ')
+    : 'нет объектов';
+
+  const confirmText = pending
+    ? (pending.action === 'delHeroes'
+        ? `Удалить следующих героев без зубочисток (${pending.items.length}): ${itemsText(pending.items)}?`
+        : `Пересадить следующих героев без машины на Lada Kalina (${pending.items.length}): ${itemsText(pending.items)}?`)
+    : '';
 
   const execConfirm = async () => {
-    const a = confirm.action;
-    setConfirm({ open: false, title: "", text: "", action: null });
-    if (a === "delHeroes") {
-      const r = await deleteHeroesWithoutToothpick();
-      setRes4(r);
-      if (onRefresh) onRefresh();
-    }
-    if (a === "lada") {
-      const r = await transferToLada();
-      setRes5(r);
-      if (onRefresh) onRefresh();
+    const action = pending?.action;
+    setPending(null);
+    if (!action) return;
+    setOpError(null);
+    try {
+      if (action === 'delHeroes') {
+        const r = await deleteHeroesWithoutToothpick();
+        setRes4(r);
+        if (onRefresh) onRefresh();
+      }
+      if (action === 'lada') {
+        const r = await transferToLada();
+        setRes5(r);
+        if (onRefresh) onRefresh();
+      }
+    } catch (e) {
+      setOpError(e?.message || 'Не удалось выполнить специальную операцию');
     }
   };
 
   return (
     <Box>
+      {opError && (
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setOpError(null)}>{opError}</Alert>
+      )}
       <Grid container spacing={3}>
         <Grid item xs={12} md={6}>
           <Card>
             <CardHeader title="1. Количество с impactSpeed =" subheader="Точное совпадение" />
             <CardContent>
               <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
-                <TextField size="small" type="number" label="impactSpeed" value={op1val}
-                  onChange={e => setOp1val(e.target.value)} />
+                <TextField size="small" inputProps={{ inputMode: 'decimal' }} label="impactSpeed" value={op1val}
+                  onChange={e => setOp1val(sanitizeDecimal(e.target.value, { integer: 3, fraction: 2 }))} />
                 <Button variant="contained" onClick={async () => {
-                  const r = await countByImpactSpeedEqual(parseFloat(op1val));
+                  const r = await countByImpactSpeedEqual(parseDecimal(op1val));
                   setRes1(r);
                 }}>Посчитать</Button>
               </Box>
@@ -88,10 +145,10 @@ export default function SpecialOps({ onRefresh }) {
             <CardHeader title="3. Количество с impactSpeed >" />
             <CardContent>
               <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
-                <TextField size="small" type="number" label="impactSpeed" value={op3val}
-                  onChange={e => setOp3val(e.target.value)} />
+                <TextField size="small" inputProps={{ inputMode: 'decimal' }} label="impactSpeed" value={op3val}
+                  onChange={e => setOp3val(sanitizeDecimal(e.target.value, { integer: 3, fraction: 2 }))} />
                 <Button variant="contained" onClick={async () => {
-                  const r = await countByImpactSpeedGreater(parseFloat(op3val));
+                  const r = await countByImpactSpeedGreater(parseDecimal(op3val));
                   setRes3(r);
                 }}>Посчитать</Button>
               </Box>
@@ -107,8 +164,7 @@ export default function SpecialOps({ onRefresh }) {
             <CardContent>
               <Button variant="contained" color="error" onClick={async () => {
                 const list = await previewDeleteToothpick();
-                const names = list.length > 0 ? list.map(h => `#${h.id} (${h.name})`).join(', ') : 'нет объектов';
-                setConfirm({ open: true, title: "Удаление героев", text: `Удалить следующих героев без зубочисток (${list.length}): ${names}?`, action: "delHeroes" });
+                openPending('delHeroes', 'Удаление героев', list);
               }}>Удалить</Button>
               {res4 !== null && <Alert severity="warning" sx={{ mt: 1 }}>
                 {result(res4, 'Удалено')}
@@ -124,8 +180,7 @@ export default function SpecialOps({ onRefresh }) {
             <CardContent>
               <Button variant="contained" color="warning" onClick={async () => {
                 const list = await previewTransferLada();
-                const names = list.length > 0 ? list.map(h => `#${h.id} (${h.name})`).join(', ') : 'нет объектов';
-                setConfirm({ open: true, title: "Пересадка", text: `Пересадить следующих героев без машины на Lada Kalina (${list.length}): ${names}?`, action: "lada" });
+                openPending('lada', 'Пересадка', list);
               }}>Пересадить</Button>
               {res5 !== null && <Alert severity="success" sx={{ mt: 1 }}>
                 {result(res5, 'Пересажено')}
@@ -134,8 +189,8 @@ export default function SpecialOps({ onRefresh }) {
           </Card>
         </Grid>
       </Grid>
-      <ConfirmDialog open={confirm.open} title={confirm.title} text={confirm.text}
-        onConfirm={execConfirm} onCancel={() => setConfirm({ open: false, title: "", text: "", action: null })} />
+      <ConfirmDialog open={!!pending} title={pending?.title || ''} text={confirmText}
+        warning={conflictWarning} onConfirm={execConfirm} onCancel={() => setPending(null)} />
     </Box>
   );
 }

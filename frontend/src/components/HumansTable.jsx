@@ -53,14 +53,27 @@ export default function HumansTable() {
     load();
     return onChange((event) => {
       silentLoad();
-      if (event && event.changeType === 'DELETED') {
+      if (!event) return;
+      if (event.changeType === 'DELETED') {
+        const cause = event.specialOperation
+          ? 'в результате специальной операции'
+          : 'другим пользователем';
         if (dialogOpen && editId === event.id) {
           setDialogOpen(false);
-          setSnack({ severity: 'warning', text: `Объект #${event.id} был удалён другим пользователем` });
+          setSnack({ severity: 'warning', text: `Объект #${event.id} был удалён ${cause}` });
         }
         if (detail && detail.id === event.id) {
           setDetail(null);
-          setSnack({ severity: 'warning', text: `Объект #${event.id} был удалён другим пользователем` });
+          setSnack({ severity: 'warning', text: `Объект #${event.id} был удалён ${cause}` });
+        }
+      } else if (event.changeType === 'UPDATED' && event.specialOperation) {
+        if (dialogOpen && editId === event.id) {
+          setDialogOpen(false);
+          setSnack({ severity: 'warning', text: `Объект #${event.id} был изменён специальной операцией (пересадка на Lada). Диалог закрыт, чтобы не перезаписать изменение.` });
+        }
+        if (detail && detail.id === event.id) {
+          setDetail(null);
+          setSnack({ severity: 'info', text: `Объект #${event.id} был изменён специальной операцией` });
         }
       }
     });

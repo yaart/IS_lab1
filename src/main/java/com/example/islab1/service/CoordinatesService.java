@@ -25,6 +25,15 @@ public class CoordinatesService {
         if (request.getX() == null) {
             throw new IllegalArgumentException("X must not be null");
         }
+        if (request.getY() == null) {
+            throw new IllegalArgumentException("Y must not be null");
+        }
+        if (!Float.isFinite(request.getX())) {
+            throw new IllegalArgumentException("X must be a finite number");
+        }
+        if (!Float.isFinite(request.getY())) {
+            throw new IllegalArgumentException("Y must be a finite number");
+        }
         return coordinatesRepository.save(mapper.toCoordinatesEntity(request));
     }
 }

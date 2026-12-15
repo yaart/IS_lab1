@@ -16,4 +16,9 @@ public class EntityChangedListener {
     public void onEntityChanged(EntityChangedEvent event) {
         messagingTemplate.convertAndSend("/topic/entities", event);
     }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onSpecialOperation(SpecialOperationEvent event) {
+        messagingTemplate.convertAndSend("/topic/special-operations", event);
+    }
 }

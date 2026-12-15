@@ -61,6 +61,9 @@ public class HumanBeingService {
     }
 
     public HumanBeing create(@Valid HumanBeingRequest request) {
+        if (!Float.isFinite(request.getImpactSpeed())) {
+            throw new IllegalArgumentException("Impact speed must be a finite number");
+        }
         var human = HumanBeing.builder()
                 .name(request.getName())
                 .coordinates(coordinatesService.resolve(request.getCoordinates()))
@@ -78,6 +81,9 @@ public class HumanBeingService {
 
     public HumanBeing update(Integer id, @Valid HumanBeingRequest request) {
         var existing = findById(id);
+        if (!Float.isFinite(request.getImpactSpeed())) {
+            throw new IllegalArgumentException("Impact speed must be a finite number");
+        }
         existing.setName(request.getName());
         existing.setCoordinates(coordinatesService.resolve(request.getCoordinates()));
         existing.setRealHero(request.isRealHero());
@@ -152,7 +158,11 @@ public class HumanBeingService {
         var heroes = repository.findRealHeroesWithoutToothpick();
         repository.deleteAll(heroes);
         for (var h : heroes) {
-            publisher.publish(h.getId(), ChangeType.DELETED);
+            publisher.publish(h.getId(), ChangeType.DELETED, true);
+        }
+        if (!heroes.isEmpty()) {
+            publisher.publishSpecialOperation("DELETE_WITHOUT_TOOTHPICK",
+                    heroes.stream().map(HumanBeing::getId).toList());
         }
         return heroes;
     }
@@ -165,7 +175,11 @@ public class HumanBeingService {
         }
         repository.saveAll(heroes);
         for (var h : heroes) {
-            publisher.publish(h.getId(), ChangeType.UPDATED);
+            publisher.publish(h.getId(), ChangeType.UPDATED, true);
+        }
+        if (!heroes.isEmpty()) {
+            publisher.publishSpecialOperation("TRANSFER_TO_LADA",
+                    heroes.stream().map(HumanBeing::getId).toList());
         }
         return heroes;
     }

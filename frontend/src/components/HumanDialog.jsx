@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import {
   Dialog, DialogTitle, DialogContent, DialogActions,
-  Button, TextField, MenuItem, FormControlLabel, Switch, Grid
+  Button, TextField, MenuItem, FormControlLabel, Switch, Grid, Alert
 } from '@mui/material';
-import { fetchHuman, createHuman, updateHuman } from '../api';
+import { fetchHuman, createHuman, updateHuman, fetchEditingStatus } from '../api';
+import { onEditingChange, onChange, sendEditingStatus, getClientId } from '../websocket';
+import { sanitizeDecimal, parseDecimal, formatDecimal } from '../decimal';
 
 const MOODS = ['SADNESS','APATHY','CALM','FRENZY'];
 const WEAPONS = ['PISTOL','KNIFE','BAT'];
@@ -26,55 +28,109 @@ export default function HumanDialog({ open, editId, onClose, onSave }) {
   const [l, setL] = useState(false);
   const [clist, setClist] = useState([]);
   const [crlist, setCrlist] = useState([]);
+  const [isEditedByOther, setIsEditedByOther] = useState(false);
+  const [remoteUpdated, setRemoteUpdated] = useState(false);
+
+  const applyHuman = (h) => {
+    setN(h.name||'');
+    setW(h.weaponType||'');
+    setCx(h.coordinates ? formatDecimal(h.coordinates.x) : '');
+    setCy(h.coordinates ? formatDecimal(h.coordinates.y) : '0');
+    setCi(h.coordinates ? h.coordinates.id : '');
+    setUc(!!h.coordinates);
+    setCa(h.car ? h.car.name : '');
+    setCai(h.car ? h.car.id : '');
+    setUca(!!h.car);
+    setM(h.mood||'');
+    setS(h.impactSpeed != null ? formatDecimal(h.impactSpeed) : '0');
+    setRh(h.realHero||false);
+    setHt(h.hasToothpick||false);
+  };
 
   useEffect(() => {
     if (!open) return;
     fetch('/api/coordinates').then(r=>r.json()).then(setClist);
     fetch('/api/cars').then(r=>r.json()).then(setCrlist);
+    setIsEditedByOther(false);
+    setRemoteUpdated(false);
+
+    let heartbeat = null;
+    let statusTimer = null;
+    let unsubscribe = () => {};
+    let unsubscribeEntity = () => {};
+
     if (editId) {
-      fetchHuman(editId).then(h => {
-        setN(h.name||'');
-        setW(h.weaponType||'');
-        setCx(h.coordinates ? h.coordinates.x : '');
-        setCy(h.coordinates ? h.coordinates.y : '0');
-        setCi(h.coordinates ? h.coordinates.id : '');
-        setUc(true);
-        setCa(h.car ? h.car.name : '');
-        setCai(h.car ? h.car.id : '');
-        setUca(!!h.car);
-        setM(h.mood||'');
-        setS(h.impactSpeed ? String(h.impactSpeed) : '0');
-        setRh(h.realHero||false);
-        setHt(h.hasToothpick||false);
+      sendEditingStatus(editId, true);
+      heartbeat = setInterval(() => sendEditingStatus(editId, true), 8000);
+
+      statusTimer = setTimeout(() => {
+        fetchEditingStatus(editId)
+          .then(st => {
+            const others = (st && Array.isArray(st.editors) ? st.editors : [])
+              .filter(c => c !== getClientId());
+            setIsEditedByOther(others.length > 0);
+          })
+          .catch(() => {});
+      }, 300);
+
+      unsubscribe = onEditingChange((event) => {
+        if (event && event.id === editId && Array.isArray(event.editors)) {
+          const others = event.editors.filter(c => c !== getClientId());
+          setIsEditedByOther(others.length > 0);
+        }
       });
+
+      unsubscribeEntity = onChange((event) => {
+        if (!event || event.id !== editId) return;
+        if (event.changeType === 'UPDATED' && !event.specialOperation) {
+          fetchHuman(editId)
+            .then(h => {
+              applyHuman(h);
+              setRemoteUpdated(true);
+            })
+            .catch(() => {});
+        }
+      });
+
+      fetchHuman(editId).then(applyHuman);
     } else {
       setN(''); setW(''); setCx(''); setCy('0'); setCi('');
       setUc(false); setCa(''); setCai(''); setUca(false);
       setM(''); setS('0'); setRh(false); setHt(false);
     }
     setErrs({});
+
+    return () => {
+      clearInterval(heartbeat);
+      clearTimeout(statusTimer);
+      unsubscribe();
+      unsubscribeEntity();
+      if (editId) sendEditingStatus(editId, false);
+    };
   }, [open, editId]);
 
   const save = async () => {
     if (!n.trim()) { setErrs({name:"Имя обязательно"}); return; }
     if (!w) { setErrs({weaponType:"Тип оружия обязателен"}); return; }
 
-    if(!uc) {
-      const xv = parseFloat(cx);
-      const yv = parseFloat(cy);
-      if(isNaN(xv)) { setErrs({"coordinates.x":"X — введите число"}); return; }
+    const xv = parseDecimal(cx);
+    const yv = parseDecimal(cy);
+    if (uc) {
+      if (!ci) { setErrs({"coordinates.id":"Выберите координаты"}); return; }
+    } else {
+      if(!Number.isFinite(xv)) { setErrs({"coordinates.x":"X — введите число"}); return; }
       if(xv > 256) { setErrs({"coordinates.x":"X должен быть ≤ 256"}); return; }
-      if(isNaN(yv)) { setErrs({"coordinates.y":"Y — введите число"}); return; }
+      if(!Number.isFinite(yv)) { setErrs({"coordinates.y":"Y — введите число"}); return; }
       if(yv <= -533) { setErrs({"coordinates.y":"Y должен быть > -533"}); return; }
     }
 
-    const sv = parseFloat(s);
-    if(isNaN(sv)) { setErrs({impactSpeed:"Скорость удара — введите число"}); return; }
+    const sv = parseDecimal(s);
+    if(!Number.isFinite(sv)) { setErrs({impactSpeed:"Скорость удара — введите число"}); return; }
     if(sv > 738) { setErrs({impactSpeed:"Скорость удара должна быть ≤ 738"}); return; }
 
-    const coords = (uc && ci)
+    const coords = uc
       ? { existingId: parseInt(ci) }
-      : { x: parseFloat(cx)||0, y: parseFloat(cy)||0 };
+      : { x: xv, y: yv };
 
     let car = null;
     if (uca && cai) {
@@ -90,7 +146,7 @@ export default function HumanDialog({ open, editId, onClose, onSave }) {
       hasToothpick: ht,
       car,
       mood: m||null,
-      impactSpeed: parseFloat(s)||0,
+      impactSpeed: sv,
       weaponType: w,
     };
 
@@ -115,6 +171,16 @@ export default function HumanDialog({ open, editId, onClose, onSave }) {
         {editId ? 'Редактировать #'+editId : 'Создать HumanBeing'}
       </DialogTitle>
       <DialogContent>
+        {isEditedByOther && (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            ⚠️ Внимание! Другой пользователь сейчас тоже редактирует этот объект.
+          </Alert>
+        )}
+        {remoteUpdated && (
+          <Alert severity="info" sx={{ mb: 2 }} onClose={() => setRemoteUpdated(false)}>
+            Объект был обновлён другим пользователем — поля формы обновлены последними данными.
+          </Alert>
+        )}
         <Grid container spacing={2} sx={{ mt: 0.5 }}>
           <Grid item xs={7}>
             <TextField fullWidth label="Имя *" value={n} helperText={errs.name||""} error={!!errs.name||!n.trim()}
@@ -143,12 +209,14 @@ export default function HumanDialog({ open, editId, onClose, onSave }) {
           ) : (
             <>
               <Grid item xs={6}>
-                <TextField fullWidth label="X (макс 256)" value={cx} inputProps={{max:256}} helperText={errs["coordinates.x"]||""} error={!!errs["coordinates.x"]}
-                  onChange={e => setCx(e.target.value)} type="number" size="small" />
+                <TextField fullWidth label="X (до 256, 2 знака)" value={cx}
+                  inputProps={{ inputMode: 'decimal' }} helperText={errs["coordinates.x"]||""} error={!!errs["coordinates.x"]}
+                  onChange={e => setCx(sanitizeDecimal(e.target.value, { integer: 3, fraction: 2 }))} size="small" />
               </Grid>
               <Grid item xs={6}>
-                <TextField fullWidth label="Y (> -533)" value={cy} inputProps={{min:-532}} helperText={errs["coordinates.y"]||""} error={!!errs["coordinates.y"]}
-                  onChange={e => setCy(e.target.value)} type="number" size="small" />
+                <TextField fullWidth label="Y (> -533, 2 знака)" value={cy}
+                  inputProps={{ inputMode: 'decimal' }} helperText={errs["coordinates.y"]||""} error={!!errs["coordinates.y"]}
+                  onChange={e => setCy(sanitizeDecimal(e.target.value, { integer: 6, fraction: 2 }))} size="small" />
               </Grid>
             </>
           )}
@@ -179,8 +247,9 @@ export default function HumanDialog({ open, editId, onClose, onSave }) {
             </TextField>
           </Grid>
           <Grid item xs={4}>
-            <TextField fullWidth label="Скорость (макс 738)" value={s} inputProps={{max:738}} helperText={errs.impactSpeed||""} error={!!errs.impactSpeed}
-              onChange={e => setS(e.target.value)} type="number" size="small" />
+            <TextField fullWidth label="Скорость (до 738, 2 знака)" value={s}
+              inputProps={{ inputMode: 'decimal' }} helperText={errs.impactSpeed||""} error={!!errs.impactSpeed}
+              onChange={e => setS(sanitizeDecimal(e.target.value, { integer: 3, fraction: 2 }))} size="small" />
           </Grid>
           <Grid item xs={4}>
             <FormControlLabel
