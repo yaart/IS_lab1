@@ -27,3 +27,7 @@ report/*.log
 report/*.out
 report/*.toc
 report/*.synctex.gz
+
+# JMeter raw results
+jmeter/results/
+*.jtl

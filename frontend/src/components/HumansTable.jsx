@@ -79,11 +79,32 @@ export default function HumansTable() {
     });
   }, [load, silentLoad, dialogOpen, editId, detail]);
 
-  const requestDelete = (id) => { setDeleteTarget(id); setConfirmOpen(true); };
+  const requestDelete = (row) => {
+    setDeleteTarget({ id: row.id, version: row.version, name: row.name });
+    setConfirmOpen(true);
+  };
   const confirmDelete = async () => {
+    const target = deleteTarget;
     setConfirmOpen(false);
-    try { await deleteHuman(deleteTarget); setSnack({ severity: 'success', text: 'Успешно удалено' }); load(); }
-    catch (e) { setSnack({ severity: 'error', text: e.message || 'Ошибка' }); }
+    try {
+      await deleteHuman(target.id, target.version);
+      setSnack({ severity: 'success', text: 'Успешно удалено' });
+      if (detail && detail.id === target.id) setDetail(null);
+      load();
+    } catch (e) {
+      if (e.status === 409 || e.status === 404) {
+        setSnack({
+          severity: 'warning',
+          text: e.status === 404
+            ? 'Объект уже удалён другим пользователем. Данные обновлены.'
+            : 'Объект изменён или удалён другим пользователем. Данные обновлены.'
+        });
+        if (detail && detail.id === target.id) setDetail(null);
+        load();
+      } else {
+        setSnack({ severity: 'error', text: e.message || 'Ошибка' });
+      }
+    }
   };
 
   const columns = [
@@ -103,7 +124,7 @@ export default function HumansTable() {
       renderCell: (p) => (
         <Box sx={{ display: 'flex', gap: 0.5 }}>
           <Button size="small" variant="outlined" onClick={() => { setEditId(p.row.id); setDialogOpen(true); }}>Изм.</Button>
-          <Button size="small" variant="outlined" color="error" onClick={() => requestDelete(p.row.id)}>Уд.</Button>
+          <Button size="small" variant="outlined" color="error" onClick={() => requestDelete(p.row)}>Уд.</Button>
         </Box>
       )
     },
@@ -136,9 +157,12 @@ export default function HumansTable() {
         sx={{ bgcolor: 'white', '& .MuiDataGrid-row': { cursor: 'pointer' } }} />
 
       <HumanDialog open={dialogOpen} editId={editId}
-        onClose={() => setDialogOpen(false)} onSave={() => { setDialogOpen(false); load(); }} />
+        onClose={() => setDialogOpen(false)}
+        onSave={() => { setDialogOpen(false); load(); }}
+        onNotify={setSnack} />
 
-      <ConfirmDialog open={confirmOpen} title="Удаление" text={'Удалить #'+deleteTarget+'?'}
+      <ConfirmDialog open={confirmOpen} title="Удаление"
+        text={`Удалить #${deleteTarget?.id ?? ''}${deleteTarget?.name ? ` (${deleteTarget.name})` : ''}?`}
         onConfirm={confirmDelete} onCancel={() => setConfirmOpen(false)} />
 
       <Dialog open={!!detail} onClose={() => setDetail(null)} maxWidth="sm" fullWidth>
@@ -155,9 +179,10 @@ export default function HumansTable() {
               <Typography><strong>Mood:</strong> {detail.mood || '—'}</Typography>
               <Typography><strong>Скорость удара:</strong> {detail.impactSpeed}</Typography>
               <Typography><strong>Оружие:</strong> {detail.weaponType}</Typography>
+              <Typography><strong>Версия:</strong> {detail.version ?? '—'}</Typography>
               <Box sx={{ mt: 2, display: 'flex', gap: 1 }}>
                 <Button variant="outlined" onClick={() => { setEditId(detail?.id); setDialogOpen(true); setDetail(null); }}>Изменить</Button>
-                <Button variant="outlined" color="error" onClick={() => { setDeleteTarget(detail?.id); setConfirmOpen(true); setDetail(null); }}>Удалить</Button>
+                <Button variant="outlined" color="error" onClick={() => { requestDelete(detail); setDetail(null); }}>Удалить</Button>
               </Box>
             </Box>
           )}

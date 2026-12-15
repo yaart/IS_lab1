@@ -1,0 +1,24 @@
+{
+  "humans": [
+    {
+      "name": "Иван Примеров",
+      "coordinates": { "x": 10.5, "y": -100.0 },
+      "realHero": true,
+      "hasToothpick": false,
+      "car": { "name": "Lada Kalina" },
+      "mood": "CALM",
+      "impactSpeed": 100.25,
+      "weaponType": "PISTOL"
+    },
+    {
+      "name": "Пётр Примеров",
+      "coordinates": { "x": 0.0, "y": 12.5 },
+      "realHero": false,
+      "hasToothpick": true,
+      "car": { "name": "Lada Kalina" },
+      "mood": null,
+      "impactSpeed": 50.5,
+      "weaponType": "BAT"
+    }
+  ]
+}

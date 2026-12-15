@@ -5,6 +5,7 @@ import jakarta.validation.constraints.*;
 import lombok.*;
 import org.hibernate.annotations.Check;
 import org.hibernate.annotations.Checks;
+import org.hibernate.annotations.ColumnDefault;
 import java.time.LocalDateTime;
 
 @Entity
@@ -54,6 +55,11 @@ public class HumanBeing {
     @Column(name = "weapon_type", nullable = false)
     @NotNull(message = "Weapon type must not be null")
     private WeaponType weaponType;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    @ColumnDefault("0")
+    private Long version;
 
     @PrePersist
     protected void onCreate() {

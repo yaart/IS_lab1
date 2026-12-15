@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: ${TEST_POSTGRES_URL:jdbc:postgresql://localhost:5433/studs_test}
+    username: ${TEST_POSTGRES_USERNAME:myuser}
+    password: ${TEST_POSTGRES_PASSWORD:mypassword}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 30
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+  sql:
+    init:
+      mode: never
+
+app:
+  auth:
+    admin-password: admin123
+    user-password: user123
+  tx:
+    critical-isolation: ${APP_TX_CRITICAL_ISOLATION:SERIALIZABLE}

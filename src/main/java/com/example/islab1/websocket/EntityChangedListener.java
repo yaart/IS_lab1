@@ -21,4 +21,10 @@ public class EntityChangedListener {
     public void onSpecialOperation(SpecialOperationEvent event) {
         messagingTemplate.convertAndSend("/topic/special-operations", event);
     }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onBulkImport(BulkImportEvent event) {
+        messagingTemplate.convertAndSend("/topic/entities",
+                new BulkImportMessage("IMPORTED", event.importId(), event.count()));
+    }
 }

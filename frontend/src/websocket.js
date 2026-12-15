@@ -17,6 +17,10 @@ export function getClientId() {
 }
 
 export function connect(onConnected) {
+  if (client && client.active) {
+    if (onConnected && client.connected) onConnected(true);
+    return;
+  }
   client = new Client({
     webSocketFactory: () => new SockJS(`/ws`),
     reconnectDelay: 5000,
@@ -48,6 +52,14 @@ export function connect(onConnected) {
     onDisconnect: () => { if (onConnected) onConnected(false); },
   });
   client.activate();
+}
+
+export function disconnect() {
+  if (client) {
+    try { client.deactivate(); } catch (e) {}
+    client = null;
+  }
+  sendQueue = [];
 }
 
 export function sendEditingStatus(id, editing) {

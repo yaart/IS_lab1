@@ -3,7 +3,9 @@ spring:
     url: jdbc:postgresql://localhost:5433/studs
     username: myuser
     password: mypassword
+    hikari:
+      maximum-pool-size: 20
   jpa:
-    show-sql: true
+    show-sql: false
 server:
   port: 2721

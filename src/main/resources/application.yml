@@ -1,10 +1,20 @@
 server:
   port: 18131
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        http-only: true
+        same-site: lax
 
 spring:
   jackson:
     serialization:
       fail-on-empty-beans: false
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
   datasource:
     url: ${POSTGRES_URL:jdbc:postgresql://pg:5432/studs}
     username: ${POSTGRES_USERNAME:}
@@ -20,3 +30,10 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
     show-sql: false
+
+app:
+  auth:
+    admin-password: ${APP_ADMIN_PASSWORD:admin123}
+    user-password: ${APP_USER_PASSWORD:user123}
+  tx:
+    critical-isolation: ${APP_TX_CRITICAL_ISOLATION:SERIALIZABLE}

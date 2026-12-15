@@ -47,8 +47,9 @@ public class HumanBeingController {
     }
 
     @PostMapping
-    public HumanBeing create(@Valid @RequestBody HumanBeingRequest request) {
-        return service.create(request);
+    public ResponseEntity<HumanBeing> create(@Valid @RequestBody HumanBeingRequest request) {
+        return ResponseEntity.status(org.springframework.http.HttpStatus.CREATED)
+                .body(service.create(request));
     }
 
     @PutMapping("/{id}")
@@ -58,8 +59,9 @@ public class HumanBeingController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Integer id) {
-        service.delete(id);
+    public ResponseEntity<Void> delete(@PathVariable Integer id,
+                                       @RequestParam(required = false) Long version) {
+        service.delete(id, version);
         return ResponseEntity.noContent().build();
     }
 }

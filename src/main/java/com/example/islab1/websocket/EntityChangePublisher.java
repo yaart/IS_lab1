@@ -23,4 +23,8 @@ public class EntityChangePublisher {
     public void publishSpecialOperation(String action, List<Integer> ids) {
         publisher.publishEvent(new SpecialOperationEvent(action, List.copyOf(ids)));
     }
+
+    public void publishBulkImport(Long importId, int count) {
+        publisher.publishEvent(new BulkImportEvent(importId, count));
+    }
 }

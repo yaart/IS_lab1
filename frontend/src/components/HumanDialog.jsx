@@ -3,15 +3,16 @@ import {
   Dialog, DialogTitle, DialogContent, DialogActions,
   Button, TextField, MenuItem, FormControlLabel, Switch, Grid, Alert
 } from '@mui/material';
-import { fetchHuman, createHuman, updateHuman, fetchEditingStatus } from '../api';
+import { fetchHuman, createHuman, updateHuman, fetchEditingStatus, fetchCoordinates, fetchCars } from '../api';
 import { onEditingChange, onChange, sendEditingStatus, getClientId } from '../websocket';
 import { sanitizeDecimal, parseDecimal, formatDecimal } from '../decimal';
 
 const MOODS = ['SADNESS','APATHY','CALM','FRENZY'];
 const WEAPONS = ['PISTOL','KNIFE','BAT'];
 
-export default function HumanDialog({ open, editId, onClose, onSave }) {
+export default function HumanDialog({ open, editId, onClose, onSave, onNotify }) {
   const [n, setN] = useState('');
+  const [ver, setVer] = useState(null);
   const [w, setW] = useState('');
   const [cx, setCx] = useState('');
   const [cy, setCy] = useState('0');
@@ -32,6 +33,7 @@ export default function HumanDialog({ open, editId, onClose, onSave }) {
   const [remoteUpdated, setRemoteUpdated] = useState(false);
 
   const applyHuman = (h) => {
+    setVer(h.version ?? null);
     setN(h.name||'');
     setW(h.weaponType||'');
     setCx(h.coordinates ? formatDecimal(h.coordinates.x) : '');
@@ -49,8 +51,8 @@ export default function HumanDialog({ open, editId, onClose, onSave }) {
 
   useEffect(() => {
     if (!open) return;
-    fetch('/api/coordinates').then(r=>r.json()).then(setClist);
-    fetch('/api/cars').then(r=>r.json()).then(setCrlist);
+    fetchCoordinates().then(setClist).catch(() => {});
+    fetchCars().then(setCrlist).catch(() => {});
     setIsEditedByOther(false);
     setRemoteUpdated(false);
 
@@ -83,17 +85,20 @@ export default function HumanDialog({ open, editId, onClose, onSave }) {
       unsubscribeEntity = onChange((event) => {
         if (!event || event.id !== editId) return;
         if (event.changeType === 'UPDATED' && !event.specialOperation) {
-          fetchHuman(editId)
-            .then(h => {
-              applyHuman(h);
-              setRemoteUpdated(true);
-            })
-            .catch(() => {});
+          // Keep the local (now stale) version: the server must reject a
+          // concurrent save with 409 instead of silently overwriting.
+          setRemoteUpdated(true);
         }
       });
 
-      fetchHuman(editId).then(applyHuman);
+      fetchHuman(editId).then(applyHuman).catch((ex) => {
+        if (ex?.status === 404 && onNotify) {
+          onNotify({ severity: 'warning', text: 'Объект уже удалён другим пользователем' });
+          onClose();
+        }
+      });
     } else {
+      setVer(null);
       setN(''); setW(''); setCx(''); setCy('0'); setCi('');
       setUc(false); setCa(''); setCai(''); setUca(false);
       setM(''); setS('0'); setRh(false); setHt(false);
@@ -148,6 +153,7 @@ export default function HumanDialog({ open, editId, onClose, onSave }) {
       mood: m||null,
       impactSpeed: sv,
       weaponType: w,
+      version: editId ? ver : undefined,
     };
 
     setL(true);
@@ -156,7 +162,21 @@ export default function HumanDialog({ open, editId, onClose, onSave }) {
       else await createHuman(payload);
       onSave();
     } catch (ex) {
-      if (ex.errors && typeof ex.errors === 'object') {
+      if (ex.status === 409 && ex.code === 'DUPLICATE_NAME') {
+        setErrs({ _general: ex.message || 'Герой с таким именем уже существует' });
+      } else if (ex.status === 409) {
+        const message = 'Объект был изменён или удалён другим пользователем.';
+        try {
+          const fresh = await fetchHuman(editId);
+          applyHuman(fresh);
+          setErrs({ _general: message + ' Загружены актуальные данные — проверьте поля и сохраните снова.' });
+        } catch (fetchEx) {
+          if (onNotify) {
+            onNotify({ severity: 'warning', text: message + ' Объект удалён, диалог закрыт.' });
+          }
+          onClose();
+        }
+      } else if (ex.errors && typeof ex.errors === 'object') {
         setErrs(ex.errors);
       } else {
         setErrs({_general: ex.message||'Ошибка сервера'});
@@ -178,7 +198,13 @@ export default function HumanDialog({ open, editId, onClose, onSave }) {
         )}
         {remoteUpdated && (
           <Alert severity="info" sx={{ mb: 2 }} onClose={() => setRemoteUpdated(false)}>
-            Объект был обновлён другим пользователем — поля формы обновлены последними данными.
+            Объект уже обновлён другим пользователем. Ваша версия устарела: при сохранении сервер
+            сообщит о конфликте и предложит актуальные данные.
+          </Alert>
+        )}
+        {errs._general && (
+          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setErrs(prev => ({ ...prev, _general: undefined }))}>
+            {errs._general}
           </Alert>
         )}
         <Grid container spacing={2} sx={{ mt: 0.5 }}>
