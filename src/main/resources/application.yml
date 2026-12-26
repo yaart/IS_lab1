@@ -1,5 +1,5 @@
 server:
-  port: 18131
+  port: ${SERVER_PORT:18131}
 
 spring:
   jackson:
@@ -14,8 +14,24 @@ spring:
     username: ${POSTGRES_USERNAME:}
     password: ${POSTGRES_PASSWORD:}
     driver-class-name: org.postgresql.Driver
-    hikari:
-      maximum-pool-size: 3
+
+    type: com.alibaba.druid.pool.DruidDataSource
+    druid:
+      initial-size: ${APP_DB_POOL_INITIAL_SIZE:2}
+      min-idle: ${APP_DB_POOL_MIN_IDLE:2}
+      max-active: ${APP_DB_POOL_MAX_ACTIVE:10}
+      max-wait: ${APP_DB_POOL_MAX_WAIT_MS:30000}
+      validation-query: SELECT 1
+      test-while-idle: true
+      test-on-borrow: false
+      test-on-return: false
+      time-between-eviction-runs-millis: 60000
+      min-evictable-idle-time-millis: 300000
+      pool-prepared-statements: true
+      max-pool-prepared-statement-per-connection-size: 20
+      filters: stat
+      stat-view-servlet:
+        enabled: false
   jpa:
     hibernate:
       ddl-auto: update
@@ -23,6 +39,21 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
+        generate_statistics: true
+
+        cache:
+          use_second_level_cache: ${APP_L2_CACHE_ENABLED:true}
+          region:
+            factory_class: org.hibernate.cache.jcache.internal.JCacheRegionFactory
+        javax:
+          cache:
+            provider: org.ehcache.jsr107.EhcacheCachingProvider
+            uri: classpath:ehcache.xml
+            missing_cache_strategy: create
+      jakarta:
+        persistence:
+          sharedCache:
+            mode: ENABLE_SELECTIVE
     show-sql: false
 
 app:
@@ -35,3 +66,23 @@ app:
     user-password: ${APP_USER_PASSWORD:user123}
   tx:
     critical-isolation: ${APP_TX_CRITICAL_ISOLATION:SERIALIZABLE}
+  cache:
+    statistics:
+      logging-enabled: ${APP_CACHE_STATS_LOG:false}
+  storage:
+    minio:
+      enabled: ${APP_MINIO_ENABLED:true}
+      endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+      access-key: ${MINIO_ROOT_USER:minioadmin}
+      secret-key: ${MINIO_ROOT_PASSWORD:minioadmin}
+      bucket: ${MINIO_BUCKET:imports}
+    spool-dir: ${APP_SPOOL_DIR:spool}
+  import:
+    recovery-interval-ms: ${APP_IMPORT_RECOVERY_INTERVAL_MS:60000}
+    recovery-initial-delay-ms: ${APP_IMPORT_RECOVERY_INITIAL_DELAY_MS:20000}
+  fault:
+
+    after-prepare-error: ${APP_FAULT_AFTER_PREPARE_ERROR:false}
+    storage-unavailable: ${APP_FAULT_STORAGE_UNAVAILABLE:false}
+    db-failure: ${APP_FAULT_DB_FAILURE:false}
+    storage-prepare-fail: ${APP_FAULT_STORAGE_PREPARE_FAIL:false}

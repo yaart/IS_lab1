@@ -14,9 +14,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Small HTTP helper that keeps a JWT (one instance = one authenticated client).
- */
 public class ApiClient {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -47,9 +44,6 @@ public class ApiClient {
         return response;
     }
 
-    /**
-     * Сервер не хранит сессий, поэтому logout — это просто выброс токена на клиенте.
-     */
     public Response logout() {
         try {
             return postJson("/api/auth/logout", Map.of());

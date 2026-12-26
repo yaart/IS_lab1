@@ -18,10 +18,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.List;
 
-/**
- * Читает {@code Authorization: Bearer <token>}, проверяет подпись и срок и
- * кладёт в SecurityContext аутентифицированного пользователя.
- */
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {

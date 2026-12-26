@@ -31,3 +31,6 @@ report/*.synctex.gz
 # JMeter raw results
 jmeter/results/
 *.jtl
+
+# ЛР3: локальный spool файлов, ожидающих выгрузки в объектное хранилище
+spool/

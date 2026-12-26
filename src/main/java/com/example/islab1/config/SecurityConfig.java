@@ -14,10 +14,6 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
-/**
- * Stateless-конфигурация безопасности: вход отдаёт JWT, дальше каждый запрос
- * аутентифицируется заголовком {@code Authorization: Bearer}.
- */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity

@@ -1,5 +1,6 @@
 package com.example.islab1.service;
 
+import com.example.islab1.cache.LogCacheStatistics;
 import com.example.islab1.dto.request.CoordinatesRequest;
 import com.example.islab1.entity.Coordinates;
 import com.example.islab1.mapper.HumanBeingMapper;
@@ -16,6 +17,7 @@ public class CoordinatesService {
     private final CoordinatesRepository coordinatesRepository;
     private final HumanBeingMapper mapper;
 
+    @LogCacheStatistics("Coordinates.resolve")
     public Coordinates resolve(CoordinatesRequest request) {
         if (request.getExistingId() != null) {
             return coordinatesRepository.findById(request.getExistingId())

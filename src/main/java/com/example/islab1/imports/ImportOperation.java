@@ -46,6 +46,25 @@ public class ImportOperation {
     @Column(name = "total_errors")
     private Integer totalErrors;
 
+    @Column(name = "file_key", length = 512)
+    private String fileKey;
+
+    @Column(name = "spool_key", length = 255)
+    private String spoolKey;
+
+    @Column(name = "file_size")
+    private Long fileSize;
+
+    @Column(name = "checksum", length = 64)
+    private String checksum;
+
+    @Column(name = "txn_id", length = 64)
+    private String txnId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "storage_status", length = 20)
+    private StorageStatus storageStatus;
+
     @PrePersist
     protected void onCreate() {
         if (createdAt == null) {

@@ -8,9 +8,6 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 
-/**
- * Отдаёт 401 в том же JSON-формате, что и остальное API.
- */
 @Component
 public class RestAuthEntryPoint implements AuthenticationEntryPoint {
 

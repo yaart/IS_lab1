@@ -245,13 +245,16 @@ export default function ImportTab({ onOpenHistory }) {
         </Box>
 
         {success && (
-          <Alert severity="success" sx={{ mt: 2 }}
+          <Alert severity={success.status === 'PENDING_STORAGE' ? 'warning' : 'success'} sx={{ mt: 2 }}
             action={onOpenHistory ? (
               <Button color="inherit" size="small" startIcon={<HistoryIcon />} onClick={onOpenHistory}>
                 В историю
               </Button>
             ) : undefined}>
-            Добавлено {success.addedCount} объектов. Импорт #{success.importId} завершён успешно.
+            Добавлено {success.addedCount} объектов. Импорт #{success.importId} зафиксирован в БД.
+            {success.status === 'PENDING_STORAGE'
+              ? ' Архивная копия файла пока остаётся в локальном spool и будет выгружена в MinIO автоматически.'
+              : ' Архивная копия файла выгружена в хранилище.'}
           </Alert>
         )}
 

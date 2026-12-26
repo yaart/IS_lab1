@@ -13,6 +13,9 @@ public record ImportOperationDto(
         String fileName,
         String errorMessage,
         List<ImportError> errors,
-        Integer totalErrors
+        Integer totalErrors,
+        StorageStatus storageStatus,
+        Long fileSize,
+        boolean fileAvailable
 ) {
 }

@@ -35,7 +35,6 @@ class ImportIntegrationTest extends IntegrationTestSupport {
         ApiClient user2 = loginAs("user2");
         ApiClient admin = loginAs("admin");
 
-        // successful import: two rows reuse one car, third has no car
         List<java.util.Map<String, Object>> validRows = List.of(
                 importRow("Импорт Один", 1.0, 1.0, "Lada Kalina"),
                 importRow("Импорт Два", 2.0, 2.0, "  lada kalina "),
@@ -64,7 +63,6 @@ class ImportIntegrationTest extends IntegrationTestSupport {
         assertEquals(3, first.get("addedCount").asInt());
         assertEquals("valid.json", first.get("fileName").asText());
 
-        // duplicate names inside one file: validation error, all-or-nothing, history kept
         List<java.util.Map<String, Object>> duplicateRows = List.of(
                 importRow("Файловый Дубль", 4.0, 4.0, null),
                 importRow("  файловый дубль ", 5.0, 5.0, null));
@@ -86,7 +84,6 @@ class ImportIntegrationTest extends IntegrationTestSupport {
         assertNotNull(dupDetail.get("finishedAt").textValue());
         assertEquals(1, dupDetail.get("errors").size());
 
-        // more than 100 errors: only first 100 returned, totalErrors keeps real count
         List<java.util.Map<String, Object>> manyErrors = new ArrayList<>();
         for (int i = 0; i < 120; i++) {
             manyErrors.add(importRow("Ошибка " + i, 999.0, 1.0, null));
@@ -103,7 +100,6 @@ class ImportIntegrationTest extends IntegrationTestSupport {
         assertEquals(100, manyDetail.get("errors").size());
         assertEquals(120, manyDetail.get("totalErrors").asInt());
 
-        // duplicate with existing DB row: rollback rolls back the valid first row too
         List<java.util.Map<String, Object>> conflictRows = List.of(
                 importRow("Атомарный Новый", 6.0, 6.0, null),
                 importRow("  иМпОрТ оДиН ", 7.0, 7.0, null));
@@ -121,33 +117,28 @@ class ImportIntegrationTest extends IntegrationTestSupport {
                 Integer.class);
         assertEquals(0, newCount);
 
-        // history persisted in REQUIRES_NEW even though the import transaction rolled back
         JsonNode conflictDetail = user1.get("/api/imports/" + conflictImportId).json();
         assertEquals("FAILED", conflictDetail.get("status").asText());
         assertTrue(conflictDetail.get("addedCount").isNull());
         assertEquals(1, conflictDetail.get("errors").size());
 
-        // invalid UTF-8 is rejected and recorded
         byte[] invalidUtf8 = {(byte) 0xC3, (byte) 0x28};
         ApiClient.Response badUtf8 = user1.upload("bad-utf8.json", invalidUtf8, "application/json");
         assertEquals(400, badUtf8.status(), badUtf8.body());
         long badUtf8Id = badUtf8.json().get("importId").asLong();
         assertEquals("FAILED", user1.get("/api/imports/" + badUtf8Id).json().get("status").asText());
 
-        // wrong content type is rejected without creating history
         int historyBefore = countRows(jdbcTemplate, "import_operation");
         ApiClient.Response wrongType = user1.uploadJson("valid.json",
                 importFileJson(validRows), "text/plain");
         assertEquals(415, wrongType.status(), wrongType.body());
         assertEquals(historyBefore, countRows(jdbcTemplate, "import_operation"));
 
-        // oversized file is rejected
         byte[] huge = ("{\"humans\":[]}" + " ".repeat(10 * 1024 * 1024 + 128))
                 .getBytes(StandardCharsets.UTF_8);
         ApiClient.Response tooLarge = user1.upload("huge.json", huge, "application/json");
         assertEquals(413, tooLarge.status(), tooLarge.body());
 
-        // history is role-filtered: USER sees own, ADMIN sees all, foreign detail is 403
         JsonNode user1History = user1.get("/api/imports?page=0&size=50").json();
         int user1Total = user1History.get("totalElements").asInt();
         assertTrue(user1Total >= 5);

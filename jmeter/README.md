@@ -1,4 +1,10 @@
-# Нагрузочное тестирование ЛР2 (Apache JMeter)
+# Нагрузочное тестирование (Apache JMeter)
+
+Планы: `jmeter/lab2.jmx` (сценарии ЛР2: JWT/роли, гонки имён, оптимистическая
+блокировка, конкурентный импорт) и `jmeter/lab3.jmx` (ЛР3: параллельный
+импорт с 2PC, L2-кэш, инъекция отказов). Ниже описаны оба плана.
+
+## ЛР2: сценарии A–F (`jmeter/lab2.jmx`)
 
 План `jmeter/lab2.jmx` проверяет JWT-аутентификацию (логин → токен →
 заголовок `Authorization: Bearer`), уникальность
@@ -77,7 +83,7 @@ jmeter -n -t jmeter/lab2.jmx \
 Дополнительные параметры JMeter (необязательны):
 
 ```bash
--Jhost=localhost -Jport=2721 -JjmUser=user1 -JjmPassword=user123
+-Jhost=localhost -Jport=18131 -JjmUser=user1 -JjmPassword=user123
 ```
 
 Каталог `jmeter/results/` и файлы `*.jtl` добавлены в `.gitignore`:
@@ -115,7 +121,7 @@ SELECT count(*) FROM human_being
 
 Прогоны выполнены 16.12.2026 на локальной машине: OpenJDK 17.0.17,
 Spring Boot 3.4.4, PostgreSQL 16.16 (podman-контейнер `islab1-db`,
-порт 5433), dev-профиль на порту 2721, Apache JMeter 5.6.3. Перед каждым
+порт 5433), dev-профиль на порту 18131, Apache JMeter 5.6.3. Перед каждым
 прогоном БД очищалась `TRUNCATE`. Значения latency — фактические
 результаты одного прогона (avg и p95 по сэмплам сценария, мс), а не
 синтетические данные.
@@ -166,3 +172,81 @@ Spring Boot 3.4.4, PostgreSQL 16.16 (podman-контейнер `islab1-db`,
 
 Подробное описание реализации и контрактов — в
 [`docs/lab2.md`](../docs/lab2.md).
+
+---
+
+## ЛР3: параллельный импорт, L2-кэш и 2PC (`jmeter/lab3.jmx`)
+
+План `jmeter/lab3.jmx` дополняет сценарии ЛР2 и проверяет новые механизмы:
+
+- параллельный JSON-импорт через координатор 2PC (БД + объектное
+  хранилище MinIO, с локальным durable-spool как площадкой подготовки);
+- параллельные чтения, прогревающие L2-кэш JPA (Ehcache) и показывающие
+  ускорение повторных обращений;
+- административную статистику L2-кэша (hits/misses/puts) и переключение
+  AOP-логирования;
+- инъекцию отказа после prepare и корректный откат (компенсацию) обоих
+  участников.
+
+### Запуск
+
+```bash
+# окружение (PostgreSQL + MinIO) и приложение
+scripts/start-env.sh
+demo/reset-demo.sh                    # чистит lab3 и локальный spool
+java -jar target/is-lab1-1.0.0.jar --spring.profiles.active=dev   # порт 2821
+
+# прогон
+mkdir -p jmeter/results
+jmeter -n -t jmeter/lab3.jmx \
+  -l jmeter/results/lab3.jtl \
+  -j jmeter/results/lab3.log \
+  -Jhost=localhost -Jport=18131
+```
+
+### Сценарии плана
+
+| Группа | Потоки | Действие | Ожидаемые коды |
+|---|---|---|---|
+| 0. Подготовка | 1 | `Init runId`, логин `user1` и `admin`, создание фикстуры для чтения | `200`×2, `201` |
+| G1. Параллельный импорт | 10 | Одновременный `POST /api/imports` с `demo/import-valid.json` (SERIALIZABLE) | `200`×1, `409`×9 |
+| G2. Параллельные чтения L2 | 20×5 | `GET /api/human-beings` (список) и `GET /api/human-beings/{fixtureId}` | `200` |
+| H. Статистика L2 | 1 | `GET /api/admin/cache/stats`, включение AOP-логирования | `200` |
+| I. Инъекция отказа 2PC | 1 | Включить `after-prepare-error` → импорт → откат; выключить; `reset` | `200`, `500`, `200`, `200` |
+
+После прогона инварианты в БД (dev-профиль, БД `lab3`):
+
+```sql
+SELECT status, count(*), coalesce(sum(added_count),0) FROM import_operation GROUP BY status;
+SELECT state, count(*) FROM storage_transaction GROUP BY state;
+SELECT (SELECT count(*) FROM human_being) AS humans, (SELECT count(*) FROM car) AS cars;
+```
+
+Также доступна статистика L2-кэша:
+
+```bash
+curl -s -H "Authorization: Bearer $ADMIN_TOKEN" http://localhost:18131/api/admin/cache/stats
+```
+
+### Фактический результат прогона
+
+Прогон выполнен 26.12.2026: OpenJDK 17, Spring Boot 3.4.4, PostgreSQL 16,
+порт 18131 (helios), БД `lab3`, Apache JMeter 5.6.3. MinIO в этом
+прогоне намеренно недоступен (демонстрация деградации: файл остаётся в
+spool, операция `PENDING_STORAGE`).
+
+- Всего 331 сэмпл, ошибок ассертов 0, среднее 42 мс, максимум 430 мс.
+- G1: `200`×1 и `409`×9 (SERIALIZABLE сериализует критичные транзакции —
+  победитель один, остальные получают конфликт уникальности).
+- G2: 200×`200` (100 чтений списка и 100 чтений по id).
+- H: `200`×2 (статистика и переключение логирования).
+- I: включение отказа `200`, импорт с откатом `500`, выключение `200`,
+  `reset` `200`.
+- L2-кэш после прогона: `hits=616`, `misses=14`, `puts=8`
+  (`HumanBeing`: 100/0/4; `Coordinates`: 516/14/4) — повторные чтения
+  обслуживаются из кэша.
+- БД: `import_operation` — 1 `PENDING_STORAGE` (`sum(added_count)=3`) и
+  10 `FAILED`; `storage_transaction` — 10 `PENDING_STORAGE` и 1 `ABORTED`;
+  `human_being` — 4, `car` — 1.
+
+Подробное описание реализации ЛР3 — в [`docs/lab3.md`](../docs/lab3.md).

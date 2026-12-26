@@ -50,6 +50,13 @@ public class GlobalExceptionHandler {
                 .body(new ApiErrorResponse(403, ex.getMessage()));
     }
 
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<ApiErrorResponse> handleAccessDenied(
+            org.springframework.security.access.AccessDeniedException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ApiErrorResponse(403, "Недостаточно прав для выполнения операции"));
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ApiErrorResponse> handleIllegalArgument(IllegalArgumentException ex) {
         return ResponseEntity.badRequest()
@@ -60,6 +67,14 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleNotFound(ResourceNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
                 .body(new ApiErrorResponse(404, ex.getMessage()));
+    }
+
+    @ExceptionHandler(com.example.islab1.storage.StorageUnavailableException.class)
+    public ResponseEntity<ApiErrorResponse> handleStorageUnavailable(
+            com.example.islab1.storage.StorageUnavailableException ex) {
+        log.warn("Object storage unavailable: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ApiErrorResponse(503, "Объектное хранилище временно недоступно", "STORAGE_UNAVAILABLE"));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

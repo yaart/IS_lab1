@@ -4,6 +4,7 @@ import com.example.islab1.auth.AppUser;
 import com.example.islab1.auth.AuthService;
 import com.example.islab1.exception.ForbiddenException;
 import com.example.islab1.exception.ResourceNotFoundException;
+import com.example.islab1.storage.FileArchiveService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ public class ImportHistoryService {
     private final ImportOperationRepository importOperationRepository;
     private final AuthService authService;
     private final ObjectMapper objectMapper;
+    private final FileArchiveService archive;
 
     @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
     public Page<ImportOperationDto> list(AppUser user, int page, int size) {
@@ -41,13 +43,39 @@ public class ImportHistoryService {
 
     @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
     public ImportOperationDto get(AppUser user, Long id) {
+        return toDto(loadAuthorized(user, id));
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
+    public ImportFilePayload loadFile(AppUser user, Long id) {
+        ImportOperation operation = loadAuthorized(user, id);
+        String fileName = operation.getFileName() == null ? "import.json" : operation.getFileName();
+        StorageStatus storageStatus = operation.getStorageStatus();
+        if (storageStatus == StorageStatus.STORED) {
+            return new ImportFilePayload(fileName, "application/json",
+                    archive.readStored(operation.getFileKey()));
+        }
+        if (storageStatus == StorageStatus.PENDING) {
+            if (archive.spoolExists(operation.getSpoolKey())) {
+                return new ImportFilePayload(fileName, "application/json",
+                        archive.readSpool(operation.getSpoolKey()));
+            }
+            if (operation.getFileKey() != null) {
+                return new ImportFilePayload(fileName, "application/json",
+                        archive.readStored(operation.getFileKey()));
+            }
+        }
+        throw new ResourceNotFoundException("Файл для операции импорта недоступен: " + id);
+    }
+
+    private ImportOperation loadAuthorized(AppUser user, Long id) {
         ImportOperation operation = importOperationRepository.findDetailById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Операция импорта не найдена: " + id));
         if (!authService.isAdmin(user)
                 && !operation.getUser().getId().equals(user.getId())) {
             throw new ForbiddenException("Доступ к чужой операции импорта запрещён");
         }
-        return toDto(operation);
+        return operation;
     }
 
     private ImportOperationDto toDto(ImportOperation operation) {
@@ -56,9 +84,14 @@ public class ImportHistoryService {
         if (totalErrors == null) {
             totalErrors = errors.size();
         }
-        Integer addedCount = operation.getStatus() == ImportStatus.SUCCESS
-                ? operation.getAddedCount()
-                : null;
+        boolean dataCommitted = operation.getStatus() == ImportStatus.SUCCESS
+                || operation.getStatus() == ImportStatus.PENDING_STORAGE;
+        Integer addedCount = dataCommitted ? operation.getAddedCount() : null;
+        StorageStatus storageStatus = operation.getStorageStatus() == null
+                ? StorageStatus.NONE
+                : operation.getStorageStatus();
+        boolean fileAvailable = operation.getFileName() != null
+                && (storageStatus == StorageStatus.STORED || storageStatus == StorageStatus.PENDING);
         return new ImportOperationDto(
                 operation.getId(),
                 operation.getStatus(),
@@ -69,7 +102,10 @@ public class ImportHistoryService {
                 operation.getFileName(),
                 operation.getErrorMessage(),
                 errors,
-                totalErrors
+                totalErrors,
+                storageStatus,
+                operation.getFileSize(),
+                fileAvailable
         );
     }
 

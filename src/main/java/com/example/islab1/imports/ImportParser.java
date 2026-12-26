@@ -48,8 +48,6 @@ public class ImportParser {
     private final ObjectMapper mapper = JsonMapper.builder()
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-            // Keep the literal scale from the file: otherwise Jackson normalizes
-            // 100.0 to 1E+2 and the plain-decimal check rejects valid input.
             .nodeFactory(JsonNodeFactory.withExactBigDecimals(true))
             .build();
 

@@ -3,6 +3,8 @@ package com.example.islab1.entity;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import lombok.*;
+import org.hibernate.annotations.Cache;
+import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.hibernate.annotations.Check;
 import org.hibernate.annotations.Checks;
 import org.hibernate.annotations.ColumnDefault;
@@ -11,6 +13,8 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "human_being")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
+@Cacheable
+@Cache(usage = CacheConcurrencyStrategy.READ_WRITE, region = "com.example.islab1.entity.HumanBeing")
 @Checks({
     @Check(constraints = "char_length(trim(name)) > 0"),
     @Check(constraints = "impact_speed <= 738")

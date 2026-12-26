@@ -25,7 +25,6 @@ class ImportWebSocketIntegrationTest extends IntegrationTestSupport {
 
     @Test
     void successfulImportSendsSingleBulkEventOverPublicWebSocket() throws Exception {
-        // Connect WITHOUT any auth cookie: /ws must stay public.
         List<Transport> transports = List.of(new WebSocketTransport(new StandardWebSocketClient()));
         SockJsClient sockJsClient = new SockJsClient(transports);
         WebSocketStompClient stompClient = new WebSocketStompClient(sockJsClient);
@@ -52,7 +51,6 @@ class ImportWebSocketIntegrationTest extends IntegrationTestSupport {
                     }
                 }
             });
-            // give the simple broker time to register the subscription
             Thread.sleep(400);
 
             ApiClient user1 = loginAs("user1");
@@ -69,7 +67,6 @@ class ImportWebSocketIntegrationTest extends IntegrationTestSupport {
             assertEquals(importId, ((Number) event.get("importId")).longValue());
             assertEquals(2, ((Number) event.get("count")).intValue());
 
-            // Exactly one bulk event, no per-entity events for import.
             assertNull(events.poll(700, TimeUnit.MILLISECONDS),
                     "Import must emit exactly one bulk WebSocket event: " + events);
         } finally {

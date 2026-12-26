@@ -35,8 +35,5 @@ public class HumanBeingRequest {
     @NotNull(message = "Weapon type must not be null")
     private WeaponType weaponType;
 
-    /**
-     * Optimistic-lock version. Required for update, ignored for create.
-     */
     private Long version;
 }

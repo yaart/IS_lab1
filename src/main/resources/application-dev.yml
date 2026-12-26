@@ -1,11 +1,15 @@
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5433/studs
+    url: jdbc:postgresql://localhost:5433/lab3
     username: myuser
     password: mypassword
-    hikari:
-      maximum-pool-size: 20
+    druid:
+      initial-size: 5
+      min-idle: 5
+      max-active: 20
   jpa:
     show-sql: false
-server:
-  port: 2721
+app:
+  cache:
+    statistics:
+      logging-enabled: false

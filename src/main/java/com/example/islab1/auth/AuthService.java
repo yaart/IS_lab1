@@ -28,9 +28,6 @@ public class AuthService {
         return user;
     }
 
-    /**
-     * Загружает включённого пользователя по id из JWT; иначе {@code null}.
-     */
     public AppUser loadById(Long id) {
         if (id == null) {
             return null;
@@ -38,9 +35,6 @@ public class AuthService {
         return userRepository.findById(id).filter(AppUser::isEnabled).orElse(null);
     }
 
-    /**
-     * Пользователь текущего запроса из SecurityContext (его кладёт JwtAuthenticationFilter).
-     */
     public AppUser currentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !(authentication.getPrincipal() instanceof AppUser user)) {

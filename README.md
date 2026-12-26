@@ -42,7 +42,7 @@ docker compose exec postgres psql -U myuser -d postgres -c 'CREATE DATABASE stud
 ### 2. Приложение
 
 ```bash
-# dev-профиль: PostgreSQL localhost:5433/studs, порт 2721
+# dev-профиль: PostgreSQL localhost:5433/lab3, порт 18131
 mvn spring-boot:run -Dspring-boot.run.profiles=dev
 
 # или через собранный JAR
@@ -50,7 +50,7 @@ mvn -DskipTests package
 java -jar target/is-lab1-1.0.0.jar --spring.profiles.active=dev
 ```
 
-Приложение откроется на <http://localhost:2721>. Профиль по умолчанию
+Приложение откроется на <http://localhost:18131>. Профиль по умолчанию
 (`application.yml`) слушает порт `18131` и ожидает переменные окружения
 `POSTGRES_URL`, `POSTGRES_USERNAME`, `POSTGRES_PASSWORD`.
 
@@ -77,7 +77,7 @@ npm run build
 ```
 
 Dev-сервер Vite (`npm run dev`, порт 3000) проксирует `/api` и `/ws` на
-`http://localhost:2721`.
+`http://localhost:18131`.
 
 ### 4. Тесты
 

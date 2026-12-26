@@ -22,9 +22,6 @@ public class AuthController {
         return new LoginResponse(token, jwtService.getExpirationSeconds(), authService.toDto(user));
     }
 
-    /**
-     * JWT stateless: сервер не хранит сессий, поэтому клиент просто выбрасывает токен.
-     */
     @PostMapping("/logout")
     public ResponseEntity<Void> logout() {
         return ResponseEntity.noContent().build();

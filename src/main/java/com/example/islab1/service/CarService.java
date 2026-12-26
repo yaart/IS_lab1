@@ -33,11 +33,6 @@ public class CarService {
         return resolveByName(request.getName());
     }
 
-    /**
-     * Finds a car by case-insensitive trimmed name or creates it.
-     * A PostgreSQL transaction-scoped advisory lock prevents the classic
-     * "check, then insert" race even when the caller uses READ_COMMITTED.
-     */
     public Car resolveByName(String rawName) {
         String canonicalName = NameNormalizer.canonical(rawName);
         if (canonicalName == null) {
@@ -64,10 +59,6 @@ public class CarService {
         return resolveByName("Lada Kalina");
     }
 
-    /**
-     * Must be called inside an active transaction. Locks are acquired in a
-     * deterministic order to reduce deadlock probability between imports.
-     */
     public void lockNames(Collection<String> normalizedNames) {
         List<String> sorted = normalizedNames.stream()
                 .filter(Objects::nonNull)

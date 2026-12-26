@@ -85,8 +85,6 @@ export default function HumanDialog({ open, editId, onClose, onSave, onNotify })
       unsubscribeEntity = onChange((event) => {
         if (!event || event.id !== editId) return;
         if (event.changeType === 'UPDATED' && !event.specialOperation) {
-          // Keep the local (now stale) version: the server must reject a
-          // concurrent save with 409 instead of silently overwriting.
           setRemoteUpdated(true);
         }
       });

@@ -13,7 +13,6 @@ class CrudUniquenessVersionIntegrationTest extends IntegrationTestSupport {
     void uniquenessVersionAndReferenceProtectionWorkTogether() {
         ApiClient user = loginAs("user1");
 
-        // create canonicalizes name and starts at version 0
         ApiClient.Response created1 = user.postJson("/api/human-beings",
                 humanPayload("  Герой Альфа  ", 1.5, 2.5, "Lada Kalina"));
         assertEquals(201, created1.status(), created1.body());
@@ -24,14 +23,12 @@ class CrudUniquenessVersionIntegrationTest extends IntegrationTestSupport {
         long carId = human1.get("car").get("id").asLong();
         long coordinatesId = human1.get("coordinates").get("id").asLong();
 
-        // duplicate name: case-insensitive + trimmed
         ApiClient.Response duplicate = user.postJson("/api/human-beings",
                 humanPayload("  герой альфа  ", 3.0, 4.0, null));
         assertEquals(409, duplicate.status(), duplicate.body());
         assertEquals("DUPLICATE_NAME", duplicate.json().get("code").asText());
         assertEquals(1, countHumansInDb());
 
-        // same car name (different case/spaces) is reused, not duplicated
         ApiClient.Response created2 = user.postJson("/api/human-beings",
                 humanPayload("Герой Бета", 5.0, 6.0, "  lada kalina  "));
         assertEquals(201, created2.status(), created2.body());
@@ -40,7 +37,6 @@ class CrudUniquenessVersionIntegrationTest extends IntegrationTestSupport {
         assertEquals(carId, human2.get("car").get("id").asLong());
         assertEquals(1, countRows(jdbcTemplate, "car"));
 
-        // update requires current version and increments exactly once
         Map<String, Object> update1 = humanPayload("Герой Альфа", 1.5, 2.5, "Lada Kalina");
         update1.put("impactSpeed", 22.5);
         update1.put("version", 0);
@@ -49,7 +45,6 @@ class CrudUniquenessVersionIntegrationTest extends IntegrationTestSupport {
         assertEquals(1, updated1.json().get("version").asLong());
         assertEquals(22.5, updated1.json().get("impactSpeed").asDouble(), 0.0001);
 
-        // stale version and missing version are rejected with 409
         ApiClient.Response staleUpdate = user.putJson("/api/human-beings/" + id1, update1);
         assertEquals(409, staleUpdate.status(), staleUpdate.body());
         assertEquals("STALE_OBJECT", staleUpdate.json().get("code").asText());
@@ -59,7 +54,6 @@ class CrudUniquenessVersionIntegrationTest extends IntegrationTestSupport {
         assertEquals(409, missingVersion.status(), missingVersion.body());
         assertEquals("STALE_OBJECT", missingVersion.json().get("code").asText());
 
-        // update to another object's name is rejected without changing state/version
         Map<String, Object> rename = humanPayload("герой бета", 1.5, 2.5, "Lada Kalina");
         rename.put("version", 1);
         ApiClient.Response renameConflict = user.putJson("/api/human-beings/" + id1, rename);
@@ -69,7 +63,6 @@ class CrudUniquenessVersionIntegrationTest extends IntegrationTestSupport {
         assertEquals("Герой Альфа", unchanged.get("name").asText());
         assertEquals(1, unchanged.get("version").asLong());
 
-        // own name in different case is allowed
         Map<String, Object> selfRename = humanPayload("ГЕРОЙ БЕТА", 5.0, 6.0, "Lada Kalina");
         selfRename.put("version", 0);
         ApiClient.Response selfRenameResp = user.putJson("/api/human-beings/" + id2, selfRename);
@@ -77,12 +70,10 @@ class CrudUniquenessVersionIntegrationTest extends IntegrationTestSupport {
         assertEquals("ГЕРОЙ БЕТА", selfRenameResp.json().get("name").asText());
         assertEquals(1, selfRenameResp.json().get("version").asLong());
 
-        // deletion of object referenced through shared car/coordinates is blocked
         ApiClient.Response deleteShared = user.delete("/api/human-beings/" + id2 + "?version=1");
         assertEquals(400, deleteShared.status(), deleteShared.body());
         assertTrue(deleteShared.json().get("message").asText().contains("используется другими объектами"));
 
-        // shared coordinates check (update above created fresh coordinates for human1)
         long currentCoordinatesId = user.get("/api/human-beings/" + id1).json()
                 .get("coordinates").get("id").asLong();
         Map<String, Object> withExistingCoords = humanPayload("Герой Гамма", null, null, "Lada Kalina");
@@ -95,7 +86,6 @@ class CrudUniquenessVersionIntegrationTest extends IntegrationTestSupport {
         assertTrue(deleteCoordsShared.json().get("message").asText().contains("координаты"),
                 deleteCoordsShared.body());
 
-        // delete checks version, then succeeds for an unreferenced object
         ApiClient.Response created4 = user.postJson("/api/human-beings",
                 humanPayload("Удаляемый Герой", 7.0, 8.0, null));
         assertEquals(201, created4.status(), created4.body());
@@ -113,7 +103,6 @@ class CrudUniquenessVersionIntegrationTest extends IntegrationTestSupport {
         assertEquals(204, deleted.status(), deleted.body());
         assertEquals(404, user.get("/api/human-beings/" + id4).status());
 
-        // special operation still works: transfer real heroes without car to Lada Kalina
         Map<String, Object> heroWithoutCar = humanPayload("Герой Без Машины", 9.0, 9.0, null);
         ApiClient.Response created5 = user.postJson("/api/human-beings", heroWithoutCar);
         assertEquals(201, created5.status(), created5.body());

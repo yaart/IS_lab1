@@ -2,16 +2,25 @@ import { useState, useEffect, useCallback } from 'react';
 import {
   Box, Paper, Typography, Chip, Button, Snackbar, Alert, Dialog, DialogTitle,
   DialogContent, DialogActions, Table, TableHead, TableRow, TableCell, TableBody,
-  TableContainer, Divider, CircularProgress
+  TableContainer, Divider, CircularProgress, IconButton, Tooltip
 } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import DownloadIcon from '@mui/icons-material/Download';
 import { DataGrid } from '@mui/x-data-grid';
-import { fetchImport, fetchImportHistory } from '../api';
+import { fetchImport, fetchImportHistory, downloadImportFile } from '../api';
 
 const STATUS = {
   IN_PROGRESS: { label: 'В процессе', color: 'info' },
   SUCCESS: { label: 'Успешно', color: 'success' },
   FAILED: { label: 'Ошибка', color: 'error' },
+  PENDING_STORAGE: { label: 'Ожидает выгрузки', color: 'warning' },
+};
+
+const STORAGE_STATUS = {
+  NONE: '—',
+  PENDING: 'В очереди на выгрузку (spool)',
+  STORED: 'Выгружен в MinIO',
+  ABORTED: 'Отброшен (откат)',
 };
 
 function formatDate(value) {
@@ -54,6 +63,14 @@ export default function ImportHistoryTab() {
     }
   };
 
+  const handleDownload = async (row) => {
+    try {
+      await downloadImportFile(row.id, row.fileName);
+    } catch (ex) {
+      setSnack({ severity: 'error', text: ex.message || 'Не удалось скачать файл' });
+    }
+  };
+
   const columns = [
     { field: 'id', headerName: 'ID', width: 80, type: 'number' },
     {
@@ -66,7 +83,7 @@ export default function ImportHistoryTab() {
     { field: 'username', headerName: 'Пользователь', width: 140, sortable: false },
     {
       field: 'addedCount', headerName: 'Добавлено', width: 110, sortable: false,
-      valueGetter: (_, row) => row.status === 'SUCCESS' ? row.addedCount : '—'
+      valueGetter: (_, row) => (row.status === 'SUCCESS' || row.status === 'PENDING_STORAGE') ? row.addedCount : '—'
     },
     {
       field: 'createdAt', headerName: 'Дата', width: 180, sortable: false,
@@ -76,6 +93,18 @@ export default function ImportHistoryTab() {
     {
       field: 'errorMessage', headerName: 'Ошибка', flex: 1, minWidth: 240, sortable: false,
       valueGetter: (_, row) => row.errorMessage || '—'
+    },
+    {
+      field: 'file', headerName: 'Файл', width: 110, sortable: false, filterable: false,
+      renderCell: (p) => (
+        p.row.fileAvailable ? (
+          <Tooltip title="Скачать архивную копию файла">
+            <IconButton size="small" onClick={(e) => { e.stopPropagation(); handleDownload(p.row); }}>
+              <DownloadIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        ) : null
+      )
     },
   ];
 
@@ -111,10 +140,11 @@ export default function ImportHistoryTab() {
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 1.5 }}>
                 <Typography><strong>Статус:</strong> {STATUS[detail.status]?.label || detail.status}</Typography>
                 <Typography><strong>Пользователь:</strong> {detail.username}</Typography>
-                <Typography><strong>Добавлено:</strong> {detail.status === 'SUCCESS' ? detail.addedCount : '—'}</Typography>
+                <Typography><strong>Добавлено:</strong> {(detail.status === 'SUCCESS' || detail.status === 'PENDING_STORAGE') ? detail.addedCount : '—'}</Typography>
                 <Typography><strong>Создана:</strong> {formatDate(detail.createdAt)}</Typography>
                 <Typography><strong>Завершена:</strong> {formatDate(detail.finishedAt)}</Typography>
                 <Typography><strong>Файл:</strong> {detail.fileName || '—'}</Typography>
+                <Typography><strong>Хранилище файла:</strong> {STORAGE_STATUS[detail.storageStatus] || '—'}</Typography>
               </Box>
               {detail.errorMessage && (
                 <Alert severity={detail.status === 'FAILED' ? 'error' : 'info'} sx={{ mt: 2 }}>
@@ -161,6 +191,11 @@ export default function ImportHistoryTab() {
           )}
         </DialogContent>
         <DialogActions>
+          {detail?.fileAvailable && (
+            <Button startIcon={<DownloadIcon />} onClick={() => handleDownload(detail)}>
+              Скачать файл
+            </Button>
+          )}
           <Button onClick={() => setDetail(null)}>Закрыть</Button>
         </DialogActions>
       </Dialog>

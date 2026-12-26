@@ -2,7 +2,7 @@
 <jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
   <hashTree>
     <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="IS Lab2 — JMeter сценарии A–F" enabled="true">
-      <stringProp name="TestPlan.comments">Сценарии A–F: JWT/роли, гонка имён HumanBeing, переиспользование Car, оптимистическая блокировка (@Version), конкурентное удаление, JSON-импорт и история. Запускать с чистой БД (demo/reset-demo.sh) и параметром -J...; приложение должно работать на порту 2721 (dev-профиль).</stringProp>
+      <stringProp name="TestPlan.comments">Сценарии A–F: JWT/роли, гонка имён HumanBeing, переиспользование Car, оптимистическая блокировка (@Version), конкурентное удаление, JSON-импорт и история. Запускать с чистой БД (demo/reset-demo.sh) и параметром -J...; приложение должно работать на порту 18131 (dev-профиль).</stringProp>
       <boolProp name="TestPlan.functional_mode">false</boolProp>
       <boolProp name="TestPlan.tearDown_on_shutdown">true</boolProp>
       <boolProp name="TestPlan.serialize_threadgroups">true</boolProp>
@@ -10,7 +10,7 @@
   <collectionProp name="Arguments.arguments">
     <elementProp name="baseUrl" elementType="Argument">
       <stringProp name="Argument.name">baseUrl</stringProp>
-      <stringProp name="Argument.value">${__P(baseUrl,http://localhost:2721)}</stringProp>
+      <stringProp name="Argument.value">${__P(baseUrl,http://localhost:18131)}</stringProp>
       <stringProp name="Argument.metadata">=</stringProp>
     </elementProp>
   </collectionProp>
@@ -23,7 +23,7 @@
     <collectionProp name="Arguments.arguments"/>
   </elementProp>
   <stringProp name="HTTPSampler.domain">${__P(host,localhost)}</stringProp>
-  <stringProp name="HTTPSampler.port">${__P(port,2721)}</stringProp>
+  <stringProp name="HTTPSampler.port">${__P(port,18131)}</stringProp>
   <stringProp name="HTTPSampler.protocol">http</stringProp>
   <stringProp name="HTTPSampler.contentEncoding">UTF-8</stringProp>
   <stringProp name="HTTPSampler.path"></stringProp>

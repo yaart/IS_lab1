@@ -68,7 +68,6 @@ export async function logout() {
   try {
     await apiRequest('/api/auth/logout', { method: 'POST' }, { skipAuthRedirect: true });
   } catch (e) {
-    // stateless JWT: серверу чистить нечего
   }
   localStorage.removeItem(TOKEN_KEY);
 }
@@ -153,6 +152,39 @@ export function fetchImportHistory({ page, pageSize }) {
 
 export function fetchImport(id) {
   return apiRequest(`/api/imports/${id}`);
+}
+
+export async function downloadImportFile(id, fallbackName) {
+  const headers = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`/api/imports/${id}/file`, { headers });
+  if (!res.ok) {
+    if (res.status === 401) {
+      localStorage.removeItem(TOKEN_KEY);
+      if (unauthorizedHandler) unauthorizedHandler();
+    }
+    throw { status: res.status, message: `Не удалось скачать файл (${res.status})` };
+  }
+  const blob = await res.blob();
+  const disposition = res.headers.get('Content-Disposition') || '';
+  let fileName = fallbackName || `import-${id}.json`;
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+  if (match) {
+    try {
+      fileName = decodeURIComponent(match[1].trim().replace(/^"|"$/g, ''));
+    } catch (e) {
+      fileName = match[1];
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 export function countByImpactSpeedEqual(value) {

@@ -12,9 +12,6 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.UUID;
 
-/**
- * Выпуск и проверка подписанных JWT (HS256).
- */
 @Service
 public class JwtService {
 

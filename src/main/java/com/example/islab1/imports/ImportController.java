@@ -4,11 +4,14 @@ import com.example.islab1.auth.AppUser;
 import com.example.islab1.auth.AuthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -55,5 +58,19 @@ public class ImportController {
     public ImportOperationDto detail(@PathVariable Long id) {
         AppUser user = authService.requireCurrentUser();
         return importHistoryService.get(user, id);
+    }
+
+    @GetMapping("/{id}/file")
+    public ResponseEntity<byte[]> downloadFile(@PathVariable Long id) {
+        AppUser user = authService.requireCurrentUser();
+        ImportFilePayload payload = importHistoryService.loadFile(user, id);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(payload.fileName(), StandardCharsets.UTF_8)
+                        .build()
+                        .toString())
+                .contentType(MediaType.parseMediaType(payload.contentType()))
+                .contentLength(payload.data().length)
+                .body(payload.data());
     }
 }

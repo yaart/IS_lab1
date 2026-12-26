@@ -1,11 +1,13 @@
 spring:
   datasource:
-    url: ${TEST_POSTGRES_URL:jdbc:postgresql://localhost:5433/studs_test}
+    url: ${TEST_POSTGRES_URL:jdbc:postgresql://localhost:5433/lab3_test}
     username: ${TEST_POSTGRES_USERNAME:myuser}
     password: ${TEST_POSTGRES_PASSWORD:mypassword}
     driver-class-name: org.postgresql.Driver
-    hikari:
-      maximum-pool-size: 30
+    druid:
+      initial-size: 5
+      min-idle: 5
+      max-active: 30
   jpa:
     hibernate:
       ddl-auto: create-drop
@@ -24,3 +26,10 @@ app:
     user-password: user123
   tx:
     critical-isolation: ${APP_TX_CRITICAL_ISOLATION:SERIALIZABLE}
+  storage:
+    minio:
+      enabled: false
+    spool-dir: target/test-spool
+  import:
+    recovery-interval-ms: 3600000
+    recovery-initial-delay-ms: 3600000

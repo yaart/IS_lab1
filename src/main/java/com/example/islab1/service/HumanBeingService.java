@@ -1,5 +1,6 @@
 package com.example.islab1.service;
 
+import com.example.islab1.cache.LogCacheStatistics;
 import com.example.islab1.config.TxConfig;
 import com.example.islab1.dto.request.HumanBeingRequest;
 import com.example.islab1.entity.Car;
@@ -75,16 +76,13 @@ public class HumanBeingService {
         return repository.findAll(spec, PageRequest.of(page, size, sort));
     }
 
+    @LogCacheStatistics("HumanBeing.findById")
     @Transactional(readOnly = true, isolation = Isolation.READ_COMMITTED)
     public HumanBeing findById(Integer id) {
         return repository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("HumanBeing not found: " + id));
     }
 
-    /**
-     * Uniqueness check and insert must be one SERIALIZABLE transaction
-     * (isolation is configurable for the JMeter experiment).
-     */
     public HumanBeing create(@Valid HumanBeingRequest request) {
         validateImpactSpeed(request);
         for (int attempt = 1; attempt <= CREATE_ATTEMPTS; attempt++) {
@@ -162,9 +160,6 @@ public class HumanBeingService {
             }
         }
 
-        // Resolve associated entities BEFORE mutating the managed HumanBeing:
-        // the queries below trigger an auto-flush, which would bump @Version
-        // once for the partially updated entity and once for the final update.
         Coordinates coordinates = coordinatesService.resolve(request.getCoordinates());
         Car car = carService.resolve(request.getCar());
 
@@ -181,11 +176,6 @@ public class HumanBeingService {
         return saved;
     }
 
-    /**
-     * The referenced HumanBeing, Coordinates and Car rows are locked
-     * pessimistically, so the "used by another object" check cannot race
-     * with the actual delete.
-     */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void delete(Integer id, Long version) {
         HumanBeing human = repository.findByIdForUpdate(id)

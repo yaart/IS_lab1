@@ -14,7 +14,6 @@ class AuthIntegrationTest extends IntegrationTestSupport {
         assertEquals(401, anonymous.get("/api/imports").status());
         assertEquals(401, anonymous.get("/api/auth/me").status());
 
-        // WebSocket/SockJS endpoint stays public
         ApiClient.Response wsInfo = anonymous.get("/ws/info");
         assertEquals(200, wsInfo.status(), wsInfo.body());
 
@@ -37,12 +36,10 @@ class AuthIntegrationTest extends IntegrationTestSupport {
         assertEquals(200, me.status());
         assertEquals("user1", me.json().get("username").asText());
 
-        // logout is client-side: the token is dropped and no longer accepted
         ApiClient.Response logout = anonymous.logout();
         assertEquals(204, logout.status());
         assertEquals(401, anonymous.get("/api/auth/me").status());
 
-        // a bogus token is rejected
         ApiClient.Response forged = new ApiClient(port).withToken("not-a-real-token").get("/api/auth/me");
         assertEquals(401, forged.status());
 
