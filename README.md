@@ -2,8 +2,8 @@
 
 Лабораторная работа №2: развитие проекта ЛР1. Сохранены CRUD, пагинация,
 фильтры и сортировка, специальные операции, проверка связей при удалении,
-валидация и WebSocket-синхронизация; добавлены сессионная аутентификация
-с ролями, JSON-импорт с историей, уникальность имён в бизнес-логике,
+валидация и WebSocket-синхронизация; добавлены JWT-аутентификация
+(Spring Security) с ролями, JSON-импорт с историей, уникальность имён в бизнес-логике,
 оптимистическая блокировка (`@Version`), конкурентная обработка, тесты на
 PostgreSQL и нагрузочные сценарии JMeter.
 
@@ -14,7 +14,7 @@ PostgreSQL и нагрузочные сценарии JMeter.
 ## Стек
 
 - Java 17, Spring Boot 3.4.4 (Web, Data JPA, Validation, WebSocket)
-- `spring-security-crypto` (только BCrypt; без `spring-boot-starter-security`)
+- `spring-boot-starter-security` (JWT HS256) + `io.jsonwebtoken`, `BCryptPasswordEncoder`
 - PostgreSQL
 - React 18 + MUI + Vite (собранный фронтенд лежит в `src/main/resources/static`)
 - JUnit 5, Apache JMeter 5.6.3 (проверено на этой версии)
@@ -93,7 +93,8 @@ mvn test
 В тестовом профиле `ddl-auto: create-drop`, поэтому схема создаётся заново
 на каждый запуск. Покрытие:
 
-- `AuthIntegrationTest` — 401 без сессии, cookie-сессия, login/me/logout,
+- `AuthIntegrationTest` — 401 без токена и с подделанным JWT, выдача `token`
+  при логине, `/me` по заголовку `Authorization`, logout на клиенте,
   отсутствие `passwordHash` в JSON, публичный `/ws/info`;
 - `CrudUniquenessVersionIntegrationTest` — нормализация и уникальность имён,
   переиспользование `Car`, версии при update/delete, `409 DUPLICATE_NAME` /
@@ -130,13 +131,17 @@ mvn test
 
 ## Аутентификация и роли
 
-- Сессионная аутентификация: cookie `JSESSIONID` (`HttpOnly`, `SameSite=Lax`),
-  без JWT, регистрации и админ-панели.
-- `POST /api/auth/login` (JSON `{username, password}`) → `200 {id, username, role}`;
+- JWT + Spring Security, stateless (без серверных сессий и CSRF):
+  `POST /api/auth/login` (JSON `{username, password}`) →
+  `200 {"token": "<jwt>", "expiresIn": <сек>, "user": {id, username, role}}`;
   неверные данные → `401`.
-- `POST /api/auth/logout` → `204`, сессия инвалидируется.
+- Дальнейшие запросы идут с заголовком `Authorization: Bearer <token>`;
+  токен подписан HS256 секретом `APP_JWT_SECRET` (по умолчанию — dev-значение)
+  и живёт `APP_JWT_EXPIRATION_SECONDS` секунд (по умолчанию 28800).
+- `POST /api/auth/logout` → `204` (JWT stateless: клиент просто удаляет токен).
 - `GET /api/auth/me` → текущий пользователь или `401`.
-- Все `/api/**`, кроме `/api/auth/login`, требуют аутентификации.
+- Все `/api/**`, кроме `/api/auth/login`, требуют аутентификации;
+  отсутствующий или недействительный токен → `401`.
 - `ADMIN` видит всю историю импорта, `USER` — только свои операции;
   обращение USER к чужой операции возвращает `403`. Проверка выполняется
   на сервере.
@@ -229,8 +234,8 @@ mvn test
 
 | Метод и путь | Назначение |
 |---|---|
-| `POST /api/auth/login` | вход, создание сессии |
-| `POST /api/auth/logout` | выход, инвалидация сессии |
+| `POST /api/auth/login` | вход, выдача JWT |
+| `POST /api/auth/logout` | выход (удаление токена на клиенте) |
 | `GET /api/auth/me` | текущий пользователь |
 | `GET /api/human-beings` | список: `page`, `size`, `sortBy`, `sortDir`, `filterName`, `filterMood`, `filterWeaponType`, `filterCarName` |
 | `GET /api/human-beings/{id}` | получение объекта |

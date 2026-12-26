@@ -15,6 +15,10 @@ spring:
       mode: never
 
 app:
+  jwt:
+    secret: test-secret-test-secret-test-secret-test-secret
+    expiration-seconds: 28800
+    issuer: is-lab1
   auth:
     admin-password: admin123
     user-password: user123

@@ -1,6 +1,7 @@
 # Нагрузочное тестирование ЛР2 (Apache JMeter)
 
-План `jmeter/lab2.jmx` проверяет сессионную аутентификацию, уникальность
+План `jmeter/lab2.jmx` проверяет JWT-аутентификацию (логин → токен →
+заголовок `Authorization: Bearer`), уникальность
 имён в бизнес-логике, переиспользование `Car`, оптимистическую блокировку
 (`@Version`), конкурентное удаление и JSON-импорт с историей.
 
@@ -29,6 +30,12 @@ admin2,admin123,ADMIN
 Если пароли переопределены через `APP_ADMIN_PASSWORD`/`APP_USER_PASSWORD`,
 обновите `jmeter/users.csv` и параметры `-JjmUser` / `-JjmPassword`
 (по умолчанию `user1` / `user123` используются в setup-группе).
+
+Аутентификация в плане: после каждого `POST /api/auth/login` JSON Extractor
+(`$.token`) сохраняет JWT в переменную `token`, а глобальный HTTP Header
+Manager добавляет `Authorization: Bearer ${token}` ко всем последующим
+запросам (в том числе в конкурентных группах B–F). JWT-секрет приложения
+задаётся переменной `APP_JWT_SECRET` (для dev есть значение по умолчанию).
 
 Перед каждым прогоном БД должна быть в исходном состоянии (очищены
 `import_operation, human_being, car, coordinates`; пользователи
@@ -86,7 +93,7 @@ jmeter -n -t jmeter/lab2.jmx \
 | Сценарий | Потоки | Действие | Ожидаемые коды |
 |---|---|---|---|
 | Setup | 1 | `Init runId`, логин `user1`, создание двух фикстур (для update и delete), сохранение их id | `200`, `201`, `201`, `201` |
-| A. Аутентификация и сессия | 5 | Для пользователей из `users.csv`: `POST /api/auth/login`, `GET /api/auth/me`, `GET /api/human-beings`, `GET /api/imports`, `POST /api/auth/logout` | `200`×4 и `204` |
+| A. Аутентификация и JWT | 5 | Для пользователей из `users.csv`: `POST /api/auth/login` (выдача токена), затем `GET /api/auth/me`, `GET /api/human-beings`, `GET /api/imports`, `POST /api/auth/logout` с заголовком `Authorization: Bearer` | `200`×4 и `204` |
 | B. Гонка имён `HumanBeing` | 10 | Одновременный `POST /api/human-beings` с одинаковым именем `JM Human Race <runId>` | `201` или `409` (при `SERIALIZABLE`: 1×201 и 9×409) |
 | C. Гонка имён `Car` | 8 | Одновременный `POST` героев с одинаковой машиной `JM Shared Car <runId>` | `201` (все 8); в БД должна быть одна машина |
 | D. Конкурентный update (`@Version`) | 10 | Одновременный `PUT /api/human-beings/<updateId>` с `version=0` | `200` или `409` (при любой изоляции: 1×200 и 9×409) |

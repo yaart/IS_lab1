@@ -2,16 +2,15 @@ package com.example.islab1.auth;
 
 import com.example.islab1.auth.dto.UserDto;
 import com.example.islab1.exception.UnauthorizedException;
-import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
 public class AuthService {
-
-    public static final String SESSION_USER_ID = "ISLAB_USER_ID";
 
     private final AppUserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -29,33 +28,29 @@ public class AuthService {
         return user;
     }
 
-    public AppUser findSessionUser(HttpSession session) {
-        if (session == null) {
+    /**
+     * Загружает включённого пользователя по id из JWT; иначе {@code null}.
+     */
+    public AppUser loadById(Long id) {
+        if (id == null) {
             return null;
         }
-        Object attr = session.getAttribute(SESSION_USER_ID);
-        if (attr == null) {
-            return null;
-        }
-        Long userId;
-        if (attr instanceof Number number) {
-            userId = number.longValue();
-        } else {
-            try {
-                userId = Long.valueOf(attr.toString());
-            } catch (NumberFormatException ex) {
-                return null;
-            }
-        }
-        AppUser user = userRepository.findById(userId).orElse(null);
-        if (user == null || !user.isEnabled()) {
+        return userRepository.findById(id).filter(AppUser::isEnabled).orElse(null);
+    }
+
+    /**
+     * Пользователь текущего запроса из SecurityContext (его кладёт JwtAuthenticationFilter).
+     */
+    public AppUser currentUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof AppUser user)) {
             return null;
         }
         return user;
     }
 
-    public AppUser requireCurrentUser(HttpSession session) {
-        AppUser user = findSessionUser(session);
+    public AppUser requireCurrentUser() {
+        AppUser user = currentUser();
         if (user == null) {
             throw new UnauthorizedException("Требуется аутентификация");
         }

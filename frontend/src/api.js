@@ -1,7 +1,12 @@
 const BASE = '/api/human-beings';
 const SPECIAL = '/api/special-operations';
+const TOKEN_KEY = 'islab.jwt';
 
 let unauthorizedHandler = null;
+
+export function getToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
 
 export function setUnauthorizedHandler(handler) {
   unauthorizedHandler = handler;
@@ -22,11 +27,17 @@ async function readBody(res) {
 }
 
 export async function apiRequest(url, options = {}, { skipAuthRedirect = false } = {}) {
-  const res = await fetch(url, { credentials: 'same-origin', ...options });
+  const headers = { ...(options.headers || {}) };
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(url, { ...options, headers });
   const body = await readBody(res);
   if (!res.ok) {
-    if (res.status === 401 && !skipAuthRedirect && unauthorizedHandler) {
-      unauthorizedHandler();
+    if (res.status === 401) {
+      localStorage.removeItem(TOKEN_KEY);
+      if (!skipAuthRedirect && unauthorizedHandler) {
+        unauthorizedHandler();
+      }
     }
     let error;
     if (body && typeof body === 'object') {
@@ -41,16 +52,25 @@ export async function apiRequest(url, options = {}, { skipAuthRedirect = false }
   return body;
 }
 
-export function login(username, password) {
-  return apiRequest('/api/auth/login', {
+export async function login(username, password) {
+  const body = await apiRequest('/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password }),
   }, { skipAuthRedirect: true });
+  if (body && body.token) {
+    localStorage.setItem(TOKEN_KEY, body.token);
+  }
+  return body ? body.user : null;
 }
 
-export function logout() {
-  return apiRequest('/api/auth/logout', { method: 'POST' });
+export async function logout() {
+  try {
+    await apiRequest('/api/auth/logout', { method: 'POST' }, { skipAuthRedirect: true });
+  } catch (e) {
+    // stateless JWT: серверу чистить нечего
+  }
+  localStorage.removeItem(TOKEN_KEY);
 }
 
 export function fetchMe() {

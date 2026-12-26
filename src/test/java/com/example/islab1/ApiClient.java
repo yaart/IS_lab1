@@ -4,8 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.io.ByteArrayOutputStream;
-import java.net.CookieManager;
-import java.net.CookiePolicy;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -17,7 +15,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Small HTTP helper with its own cookie jar (one instance = one browser session).
+ * Small HTTP helper that keeps a JWT (one instance = one authenticated client).
  */
 public class ApiClient {
 
@@ -25,12 +23,11 @@ public class ApiClient {
 
     private final String baseUrl;
     private final HttpClient client;
+    private volatile String token;
 
     public ApiClient(int port) {
         this.baseUrl = "http://localhost:" + port;
-        CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
         this.client = HttpClient.newBuilder()
-                .cookieHandler(cookies)
                 .connectTimeout(Duration.ofSeconds(5))
                 .build();
     }
@@ -39,7 +36,35 @@ public class ApiClient {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("username", username);
         body.put("password", password);
-        return postJson("/api/auth/login", body);
+        Response response = postJson("/api/auth/login", body);
+        if (response.status() == 200) {
+            JsonNode json = response.json();
+            JsonNode tokenNode = json.get("token");
+            if (tokenNode != null && !tokenNode.isNull()) {
+                this.token = tokenNode.asText();
+            }
+        }
+        return response;
+    }
+
+    /**
+     * Сервер не хранит сессий, поэтому logout — это просто выброс токена на клиенте.
+     */
+    public Response logout() {
+        try {
+            return postJson("/api/auth/logout", Map.of());
+        } finally {
+            this.token = null;
+        }
+    }
+
+    public String getToken() {
+        return token;
+    }
+
+    public ApiClient withToken(String token) {
+        this.token = token;
+        return this;
     }
 
     public Response get(String path) {
@@ -99,6 +124,9 @@ public class ApiClient {
                 .timeout(Duration.ofSeconds(60));
         if (contentType != null) {
             builder.header("Content-Type", contentType);
+        }
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
         }
         if (body != null) {
             builder.method(method, HttpRequest.BodyPublishers.ofByteArray(body));

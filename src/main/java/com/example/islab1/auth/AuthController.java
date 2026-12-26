@@ -1,9 +1,8 @@
 package com.example.islab1.auth;
 
 import com.example.islab1.auth.dto.LoginRequest;
+import com.example.islab1.auth.dto.LoginResponse;
 import com.example.islab1.auth.dto.UserDto;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -14,30 +13,25 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
+    private final JwtService jwtService;
 
     @PostMapping("/login")
-    public UserDto login(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+    public LoginResponse login(@RequestBody LoginRequest request) {
         AppUser user = authService.authenticate(request.getUsername(), request.getPassword());
-        HttpSession existing = httpRequest.getSession(false);
-        if (existing != null) {
-            httpRequest.changeSessionId();
-        }
-        HttpSession session = httpRequest.getSession(true);
-        session.setAttribute(AuthService.SESSION_USER_ID, user.getId());
-        return authService.toDto(user);
+        String token = jwtService.issue(user);
+        return new LoginResponse(token, jwtService.getExpirationSeconds(), authService.toDto(user));
     }
 
+    /**
+     * JWT stateless: сервер не хранит сессий, поэтому клиент просто выбрасывает токен.
+     */
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-        if (session != null) {
-            session.invalidate();
-        }
+    public ResponseEntity<Void> logout() {
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/me")
-    public UserDto me(HttpSession session) {
-        return authService.toDto(authService.requireCurrentUser(session));
+    public UserDto me() {
+        return authService.toDto(authService.requireCurrentUser());
     }
 }

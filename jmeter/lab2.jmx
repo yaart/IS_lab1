@@ -2,7 +2,7 @@
 <jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
   <hashTree>
     <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="IS Lab2 — JMeter сценарии A–F" enabled="true">
-      <stringProp name="TestPlan.comments">Сценарии A–F: сессия/роли, гонка имён HumanBeing, переиспользование Car, оптимистическая блокировка (@Version), конкурентное удаление, JSON-импорт и история. Запускать с чистой БД (demo/reset-demo.sh) и параметром -J...; приложение должно работать на порту 2721 (dev-профиль).</stringProp>
+      <stringProp name="TestPlan.comments">Сценарии A–F: JWT/роли, гонка имён HumanBeing, переиспользование Car, оптимистическая блокировка (@Version), конкурентное удаление, JSON-импорт и история. Запускать с чистой БД (demo/reset-demo.sh) и параметром -J...; приложение должно работать на порту 2721 (dev-профиль).</stringProp>
       <boolProp name="TestPlan.functional_mode">false</boolProp>
       <boolProp name="TestPlan.tearDown_on_shutdown">true</boolProp>
       <boolProp name="TestPlan.serialize_threadgroups">true</boolProp>
@@ -30,6 +30,15 @@
   <stringProp name="HTTPSampler.connect_timeout">10000</stringProp>
   <stringProp name="HTTPSampler.response_timeout">60000</stringProp>
 </ConfigTestElement>
+<hashTree/>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Authorization Bearer ${token}" enabled="true">
+  <collectionProp name="HeaderManager.headers">
+    <elementProp name="" elementType="Header">
+      <stringProp name="Header.name">Authorization</stringProp>
+      <stringProp name="Header.value">Bearer ${token}</stringProp>
+    </elementProp>
+  </collectionProp>
+</HeaderManager>
 <hashTree/>
 <SetupThreadGroup guiclass="SetupThreadGroupGui" testclass="SetupThreadGroup" testname="0. Подготовка данных (runId + фикстуры)" enabled="true">
   <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
@@ -80,7 +89,14 @@
 <stringProp name="HTTPSampler.connect_timeout">10000</stringProp>
 <stringProp name="HTTPSampler.response_timeout">60000</stringProp>
 </HTTPSamplerProxy>
-<hashTree><HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Content-Type JSON" enabled="true">
+<hashTree><JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Extract JWT token" enabled="true">
+  <stringProp name="JSONPostProcessor.referenceNames">token</stringProp>
+  <stringProp name="JSONPostProcessor.jsonPathExprs">$.token</stringProp>
+  <stringProp name="JSONPostProcessor.match_numbers"></stringProp>
+  <stringProp name="JSONPostProcessor.defaultValues">NOT_FOUND</stringProp>
+</JSONPostProcessor>
+<hashTree/>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Content-Type JSON" enabled="true">
   <collectionProp name="HeaderManager.headers">
     <elementProp name="" elementType="Header">
       <stringProp name="Header.name">Content-Type</stringProp>
@@ -256,7 +272,14 @@ props.put('deleteId', String.valueOf(json.id))</stringProp>
 <stringProp name="HTTPSampler.connect_timeout">10000</stringProp>
 <stringProp name="HTTPSampler.response_timeout">60000</stringProp>
 </HTTPSamplerProxy>
-<hashTree><HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Content-Type JSON" enabled="true">
+<hashTree><JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Extract JWT token" enabled="true">
+  <stringProp name="JSONPostProcessor.referenceNames">token</stringProp>
+  <stringProp name="JSONPostProcessor.jsonPathExprs">$.token</stringProp>
+  <stringProp name="JSONPostProcessor.match_numbers"></stringProp>
+  <stringProp name="JSONPostProcessor.defaultValues">NOT_FOUND</stringProp>
+</JSONPostProcessor>
+<hashTree/>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Content-Type JSON" enabled="true">
   <collectionProp name="HeaderManager.headers">
     <elementProp name="" elementType="Header">
       <stringProp name="Header.name">Content-Type</stringProp>
@@ -441,7 +464,14 @@ props.put('deleteId', String.valueOf(json.id))</stringProp>
 <stringProp name="HTTPSampler.connect_timeout">10000</stringProp>
 <stringProp name="HTTPSampler.response_timeout">60000</stringProp>
 </HTTPSamplerProxy>
-<hashTree><HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Content-Type JSON" enabled="true">
+<hashTree><JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Extract JWT token" enabled="true">
+  <stringProp name="JSONPostProcessor.referenceNames">token</stringProp>
+  <stringProp name="JSONPostProcessor.jsonPathExprs">$.token</stringProp>
+  <stringProp name="JSONPostProcessor.match_numbers"></stringProp>
+  <stringProp name="JSONPostProcessor.defaultValues">NOT_FOUND</stringProp>
+</JSONPostProcessor>
+<hashTree/>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Content-Type JSON" enabled="true">
   <collectionProp name="HeaderManager.headers">
     <elementProp name="" elementType="Header">
       <stringProp name="Header.name">Content-Type</stringProp>
@@ -557,7 +587,14 @@ props.put('deleteId', String.valueOf(json.id))</stringProp>
 <stringProp name="HTTPSampler.connect_timeout">10000</stringProp>
 <stringProp name="HTTPSampler.response_timeout">60000</stringProp>
 </HTTPSamplerProxy>
-<hashTree><HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Content-Type JSON" enabled="true">
+<hashTree><JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Extract JWT token" enabled="true">
+  <stringProp name="JSONPostProcessor.referenceNames">token</stringProp>
+  <stringProp name="JSONPostProcessor.jsonPathExprs">$.token</stringProp>
+  <stringProp name="JSONPostProcessor.match_numbers"></stringProp>
+  <stringProp name="JSONPostProcessor.defaultValues">NOT_FOUND</stringProp>
+</JSONPostProcessor>
+<hashTree/>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Content-Type JSON" enabled="true">
   <collectionProp name="HeaderManager.headers">
     <elementProp name="" elementType="Header">
       <stringProp name="Header.name">Content-Type</stringProp>
@@ -673,7 +710,14 @@ props.put('deleteId', String.valueOf(json.id))</stringProp>
 <stringProp name="HTTPSampler.connect_timeout">10000</stringProp>
 <stringProp name="HTTPSampler.response_timeout">60000</stringProp>
 </HTTPSamplerProxy>
-<hashTree><HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Content-Type JSON" enabled="true">
+<hashTree><JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Extract JWT token" enabled="true">
+  <stringProp name="JSONPostProcessor.referenceNames">token</stringProp>
+  <stringProp name="JSONPostProcessor.jsonPathExprs">$.token</stringProp>
+  <stringProp name="JSONPostProcessor.match_numbers"></stringProp>
+  <stringProp name="JSONPostProcessor.defaultValues">NOT_FOUND</stringProp>
+</JSONPostProcessor>
+<hashTree/>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Content-Type JSON" enabled="true">
   <collectionProp name="HeaderManager.headers">
     <elementProp name="" elementType="Header">
       <stringProp name="Header.name">Content-Type</stringProp>
@@ -789,7 +833,14 @@ props.put('deleteId', String.valueOf(json.id))</stringProp>
 <stringProp name="HTTPSampler.connect_timeout">10000</stringProp>
 <stringProp name="HTTPSampler.response_timeout">60000</stringProp>
 </HTTPSamplerProxy>
-<hashTree><HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Content-Type JSON" enabled="true">
+<hashTree><JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Extract JWT token" enabled="true">
+  <stringProp name="JSONPostProcessor.referenceNames">token</stringProp>
+  <stringProp name="JSONPostProcessor.jsonPathExprs">$.token</stringProp>
+  <stringProp name="JSONPostProcessor.match_numbers"></stringProp>
+  <stringProp name="JSONPostProcessor.defaultValues">NOT_FOUND</stringProp>
+</JSONPostProcessor>
+<hashTree/>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Content-Type JSON" enabled="true">
   <collectionProp name="HeaderManager.headers">
     <elementProp name="" elementType="Header">
       <stringProp name="Header.name">Content-Type</stringProp>
@@ -888,7 +939,14 @@ props.put('deleteId', String.valueOf(json.id))</stringProp>
 <stringProp name="HTTPSampler.connect_timeout">10000</stringProp>
 <stringProp name="HTTPSampler.response_timeout">60000</stringProp>
 </HTTPSamplerProxy>
-<hashTree><HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Content-Type JSON" enabled="true">
+<hashTree><JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Extract JWT token" enabled="true">
+  <stringProp name="JSONPostProcessor.referenceNames">token</stringProp>
+  <stringProp name="JSONPostProcessor.jsonPathExprs">$.token</stringProp>
+  <stringProp name="JSONPostProcessor.match_numbers"></stringProp>
+  <stringProp name="JSONPostProcessor.defaultValues">NOT_FOUND</stringProp>
+</JSONPostProcessor>
+<hashTree/>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Content-Type JSON" enabled="true">
   <collectionProp name="HeaderManager.headers">
     <elementProp name="" elementType="Header">
       <stringProp name="Header.name">Content-Type</stringProp>
@@ -975,7 +1033,14 @@ props.put('deleteId', String.valueOf(json.id))</stringProp>
 <stringProp name="HTTPSampler.connect_timeout">10000</stringProp>
 <stringProp name="HTTPSampler.response_timeout">60000</stringProp>
 </HTTPSamplerProxy>
-<hashTree><HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Content-Type JSON" enabled="true">
+<hashTree><JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Extract JWT token" enabled="true">
+  <stringProp name="JSONPostProcessor.referenceNames">token</stringProp>
+  <stringProp name="JSONPostProcessor.jsonPathExprs">$.token</stringProp>
+  <stringProp name="JSONPostProcessor.match_numbers"></stringProp>
+  <stringProp name="JSONPostProcessor.defaultValues">NOT_FOUND</stringProp>
+</JSONPostProcessor>
+<hashTree/>
+<HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Content-Type JSON" enabled="true">
   <collectionProp name="HeaderManager.headers">
     <elementProp name="" elementType="Header">
       <stringProp name="Header.name">Content-Type</stringProp>

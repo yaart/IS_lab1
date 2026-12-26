@@ -30,7 +30,7 @@ export default function App() {
     return setUnauthorizedHandler(() => {
       setUser(null);
       setTab(0);
-      setNotice({ severity: 'warning', text: 'Сессия истекла или требуется вход. Войдите снова.' });
+      setNotice({ severity: 'warning', text: 'Токен отсутствует или истёк. Войдите снова.' });
     });
   }, []);
 

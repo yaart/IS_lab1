@@ -2,7 +2,6 @@ package com.example.islab1.imports;
 
 import com.example.islab1.auth.AppUser;
 import com.example.islab1.auth.AuthService;
-import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
@@ -23,15 +22,15 @@ public class ImportController {
     private final AuthService authService;
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<?> importFile(@RequestParam("file") MultipartFile file, HttpSession session) {
-        AppUser user = authService.requireCurrentUser(session);
+    public ResponseEntity<?> importFile(@RequestParam("file") MultipartFile file) {
+        AppUser user = authService.requireCurrentUser();
         ImportResult result = importService.importFile(file, user);
         return ResponseEntity.status(result.status()).body(result.body());
     }
 
     @PostMapping(value = "/preview", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<?> previewFile(@RequestParam("file") MultipartFile file, HttpSession session) {
-        authService.requireCurrentUser(session);
+    public ResponseEntity<?> previewFile(@RequestParam("file") MultipartFile file) {
+        authService.requireCurrentUser();
         ImportResult result = importService.previewFile(file);
         return ResponseEntity.status(result.status()).body(result.body());
     }
@@ -39,9 +38,8 @@ public class ImportController {
     @GetMapping
     public ResponseEntity<Map<String, Object>> history(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size,
-            HttpSession session) {
-        AppUser user = authService.requireCurrentUser(session);
+            @RequestParam(defaultValue = "10") int size) {
+        AppUser user = authService.requireCurrentUser();
         Page<ImportOperationDto> result = importHistoryService.list(user, page, size);
 
         Map<String, Object> body = new LinkedHashMap<>();
@@ -54,8 +52,8 @@ public class ImportController {
     }
 
     @GetMapping("/{id}")
-    public ImportOperationDto detail(@PathVariable Long id, HttpSession session) {
-        AppUser user = authService.requireCurrentUser(session);
+    public ImportOperationDto detail(@PathVariable Long id) {
+        AppUser user = authService.requireCurrentUser();
         return importHistoryService.get(user, id);
     }
 }
